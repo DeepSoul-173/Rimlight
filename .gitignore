@@ -1,0 +1,5 @@
+bin/
+*.user
+*.log
+test-output/
+release/

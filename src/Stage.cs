@@ -1,0 +1,353 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using Microsoft.Win32;
+using Screen=System.Windows.Forms.Screen;
+
+namespace Rimlight
+{
+    internal sealed partial class App
+    {
+        struct Input { public uint Size, Tick; }
+        [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref Input info);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int width,int height,int flags);
+        Window stage;
+        Visuals visuals;
+        GifLoop gif;
+        MediaElement film;
+        bool idleOpened, mediaDialog;
+        double dockUntil, checkIdle, drawAt, quietSince;
+        long shownMinute=-1;
+        int stageIndex=-4, stageWord=-2;
+        bool genuine;
+        List<Lyrics.Cue> cues;
+        readonly List<Run> runs=new List<Run>();
+        static readonly Brush Later=Brush("#91FFFFFF");
+        static readonly Brush Sung=Brush("#D1FFFFFF");
+        static readonly Brush FocusWord=Brush("#FFF3B3");
+        static readonly Brush ActiveChoice=Brush("#6E5C94");
+        static readonly Brush NormalChoice=Brush("#1EFFFFFF");
+
+        T OnStage<T>(string name) where T:FrameworkElement { return (T)stage.FindName(name); }
+        Button Control(string name) { return OnStage<Button>(name); }
+        TextBlock Label(string name) { return OnStage<TextBlock>(name); }
+        bool StageActive { get { return stage!=null && stage.IsVisible && stage.WindowState!=WindowState.Minimized; } }
+        bool Reading { get { return StageActive || (win.IsVisible && Get<Grid>("Words").IsVisible); } }
+
+        internal static bool Due(int minutes,uint idleMs,bool playing,bool full)
+        {
+            return minutes>0 && playing && !full && idleMs>=minutes*60000L;
+        }
+
+        Screen StageScreen()
+        {
+            return Screen.AllScreens.FirstOrDefault(d=>d.DeviceName==s.Display) ?? Screen.PrimaryScreen;
+        }
+
+        void CheckIdle(double now)
+        {
+            if(Sleeping || quitting || testing || s.IdleMinutes==0 || mediaDialog || now<checkIdle) return;
+            checkIdle=now+2;
+            if(stage!=null)
+            {
+                if(media.Playing) quietSince=now;
+                else if(idleOpened && now-quietSince>45) stage.Close();
+                return;
+            }
+            if(!media.Playing) return;
+            var input=new Input {Size=8};
+            if(!GetLastInputInfo(ref input)) return;
+            uint elapsed=unchecked((uint)Environment.TickCount-input.Tick);
+            if(elapsed>=s.IdleMinutes*60000L && Due(s.IdleMinutes,elapsed,media.Playing,Glow.IsFull(StageScreen().Bounds)))
+                EnterStage(true);
+        }
+
+        void EnterStage(bool automatic)
+        {
+            if(Sleeping || quitting) return;
+            if(stage!=null) { stage.Activate(); return; }
+            if(!testing) RenderOptions.ProcessRenderMode=RenderMode.Default;
+            idleOpened=automatic;
+            quietSince=clock.Elapsed.TotalSeconds;
+            using(var xaml=Assembly.GetExecutingAssembly().GetManifestResourceStream("Stage.xaml"))
+                stage=(Window)XamlReader.Load(xaml);
+            visuals=new Visuals(stage);
+            shownMinute=-1;
+            stageIndex=-4;
+            checkAt=0; drawAt=0;
+            stage.Closed+=(o,e)=>
+            {
+                if(gif!=null) { gif.Dispose(); gif=null; }
+                if(film!=null) { film.Close(); film=null; }
+                if(!testing) RenderOptions.ProcessRenderMode=RenderMode.SoftwareOnly;
+                stage=null; visuals=null; runs.Clear(); cues=null;
+                checkAt=0; checkIdle=clock.Elapsed.TotalSeconds+3;
+                RestartSearch();
+            };
+            stage.MouseMove+=(o,e)=>RevealDock();
+            stage.PreviewKeyDown+=async (o,e)=>
+            {
+                if(e.Key==Key.Escape || e.Key==Key.F11) { stage.Close(); e.Handled=true; return; }
+                RevealDock();
+                if(e.Key==Key.E) { ToggleEdges(); e.Handled=true; }
+                if(e.Key==Key.Space) { e.Handled=true; await media.Control(0); }
+            };
+            Control("Leave").Click+=(o,e)=>stage.Close();
+            Control("Edges").Click+=(o,e)=>ToggleEdges();
+            Control("Previous").Click+=async (o,e)=>await media.Control(-1);
+            Control("Toggle").Click+=async (o,e)=>await media.Control(0);
+            Control("Skip").Click+=async (o,e)=>await media.Control(1);
+            Control("PlayTrack").Click+=async (o,e)=>await media.Control(0);
+            Control("BackTrack").Click+=async (o,e)=>await media.Control(-1);
+            Control("NextTrack").Click+=async (o,e)=>await media.Control(1);
+            Control("Layout").Click+=(o,e)=>{ s.Classic=!s.Classic; Changed(); drawAt=0; };
+            Control("Aura").Click+=(o,e)=>SetScene(0);
+            Control("Beat").Click+=(o,e)=>SetScene(1);
+            Control("Night").Click+=(o,e)=>SetScene(3);
+            Control("Choose").Click+=(o,e)=>ChooseLoop();
+            Control("Style").Click+=(o,e)=>
+            {
+                s.LyricStyle=(s.LyricStyle+1)%3; stageIndex=-4; Changed();
+                RestartSearch();
+            };
+            RevealDock();
+            SetScene(s.Scene);
+            UpdateStage();
+            if(testing) return;
+            var bounds=StageScreen().Bounds;
+            var handle=new WindowInteropHelper(stage).EnsureHandle();
+            SetWindowPos(handle,IntPtr.Zero,bounds.X,bounds.Y,bounds.Width,bounds.Height,0x14);
+            stage.Show();
+            SetWindowPos(handle,IntPtr.Zero,bounds.X,bounds.Y,bounds.Width,bounds.Height,0x40);
+            stage.Activate();
+            RestartSearch();
+        }
+
+        void RevealDock()
+        {
+            dockUntil=clock.Elapsed.TotalSeconds+5;
+            OnStage<StackPanel>("Dock").Visibility=Visibility.Visible;
+            stage.Cursor=null;
+        }
+
+        void ToggleEdges()
+        {
+            s.On=!s.On; testUntil=0; Changed();
+        }
+
+        void ChooseLoop()
+        {
+            var dlg=new OpenFileDialog { Filter="Animated GIF or video|*.gif;*.mp4;*.wmv;*.m4v",Title="Choose a looping background" };
+            mediaDialog=true;
+            try
+            {
+                if(dlg.ShowDialog(stage)==true && stage!=null)
+                {
+                    s.Backdrop=dlg.FileName;
+                    SetScene(2);
+                }
+            }
+            finally { mediaDialog=false; if(stage!=null) RevealDock(); }
+        }
+
+        void LoopError()
+        {
+            s.Backdrop="";
+            SetScene(0);
+            if(!idleOpened && !testing) MessageBox.Show(stage,"Could not open this loop. Try an animated GIF or an H.264 MP4.","Rimlight");
+        }
+
+        void SetScene(int scene)
+        {
+            s.Scene=scene;
+            if(gif!=null) { gif.Dispose(); gif=null; }
+            if(film!=null)
+            {
+                var old=film; film=null; old.Close();
+                OnStage<Grid>("FilmLayer").Children.Clear();
+            }
+            var animated=OnStage<Image>("Animated");
+            animated.Source=null;
+            OnStage<Grid>("Sky").Visibility=scene<2 ? Visibility.Visible : Visibility.Collapsed;
+            OnStage<Border>("Shade").Visibility=scene==2 ? Visibility.Visible : Visibility.Collapsed;
+            if(scene==2)
+            {
+                try
+                {
+                    var uri=new Uri(s.Backdrop,UriKind.Absolute);
+                    if(!uri.IsFile || uri.IsUnc || !File.Exists(s.Backdrop)) throw new IOException();
+                    string ext=Path.GetExtension(s.Backdrop).ToLowerInvariant();
+                    if(ext==".gif")
+                    {
+                        gif=new GifLoop(s.Backdrop); gif.Advance(clock.Elapsed.TotalSeconds);
+                        animated.Source=gif.Image;
+                    }
+                    else if(ext==".mp4" || ext==".wmv" || ext==".m4v")
+                    {
+                        var movie=new MediaElement { IsMuted=true, Volume=0, LoadedBehavior=MediaState.Manual,
+                            UnloadedBehavior=MediaState.Close, Stretch=Stretch.UniformToFill };
+                        film=movie;
+                        movie.MediaEnded+=(o,e)=>{ if(stage!=null && film==movie) { movie.Position=TimeSpan.Zero; movie.Play(); } };
+                        movie.MediaFailed+=(o,e)=>{ if(stage!=null && film==movie) LoopError(); };
+                        OnStage<Grid>("FilmLayer").Children.Add(movie);
+                        movie.Source=uri; movie.Play();
+                    }
+                    else throw new IOException();
+                }
+                catch(Exception) { LoopError(); return; }
+            }
+            string[] names={"Aura","Beat","Choose","Night"};
+            for(int i=0;i<4;i++) Control(names[i]).Background=i==scene ? ActiveChoice : NormalChoice;
+            if(scene<2) visuals.Render(scene,0,0);
+            drawAt=0;
+            if(!testing && stage.IsVisible) { save.Stop(); save.Start(); }
+        }
+
+        void UpdateStage()
+        {
+            if(stage==null) return;
+            visuals.Night=!s.Classic;
+            visuals.ColorsFor(selected);
+            OnStage<Grid>("Classic").Visibility=s.Classic ? Visibility.Visible : Visibility.Collapsed;
+            OnStage<Grid>("Cards").Visibility=s.Classic ? Visibility.Collapsed : Visibility.Visible;
+            Control("Layout").Content=s.Classic ? "Layout • Album" : "Layout • Night";
+            var first=Palette.Mix(Palette.Parse("#19152E"),selected.A,.39);
+            var last=Palette.Mix(Palette.Parse("#38173F"),selected.B,.50);
+            OnStage<Border>("LyricCard").Background=new LinearGradientBrush(first,last,65) {Opacity=.90};
+            Label("Song").Text=Text("TrackName").Text;
+            Label("Performer").Text=Text("Artist").Text;
+            Control("Toggle").Content=Btn("Play").Content;
+            Control("Toggle").IsEnabled=Control("Previous").IsEnabled=Control("Skip").IsEnabled=media.Available;
+            Control("Edges").Content=s.On ? "Edge light on" : "Edge light off";
+            Control("Edges").Background=s.On ? ActiveChoice : NormalChoice;
+            Control("Style").Content=new[]{"Word sync","Line sync","Clock"}[s.LyricStyle];
+            OnStage<Grid>("Fallback").Visibility=media.Art==null ? Visibility.Visible : Visibility.Collapsed;
+            OnStage<Border>("Album").Background=media.Art==null ?
+                Get<Border>("Artwork").Background : Get<Border>("Cover").Background;
+            OnStage<Border>("MiniArt").Background=OnStage<Border>("Album").Background;
+            Label("CardSong").Text=Label("Song").Text;
+            Control("PlayTrack").Content=Control("Toggle").Content;
+            Control("BackTrack").IsEnabled=Control("NextTrack").IsEnabled=Control("PlayTrack").IsEnabled=media.Available;
+            stageIndex=-4; lyricAt=0;
+        }
+
+        void RenderStage(double now)
+        {
+            if(!StageActive || Sleeping || mediaDialog) return;
+            var dock=OnStage<StackPanel>("Dock");
+            if(now>=dockUntil && dock.IsVisible && !dock.IsMouseOver && stage.IsActive)
+            {
+                dock.Visibility=Visibility.Hidden;
+                stage.Cursor=Cursors.None;
+            }
+            DateTime date=DateTime.Now;
+            if(shownMinute!=date.Ticks/TimeSpan.TicksPerMinute)
+            {
+                shownMinute=date.Ticks/TimeSpan.TicksPerMinute;
+                Label("Clock").Text=Label("LargeTime").Text=date.ToString("t");
+                Label("Today").Text=date.ToString("dddd, d MMMM");
+                Label("Date").Text=date.ToString("ddd, d MMM");
+                Label("NightTime").Text=date.ToString("H:mm");
+            }
+            if(now<drawAt) return;
+            if(s.Scene<2 && !media.Playing && pulse<.015) { drawAt=now+.25; visuals.Render(s.Scene,now,0); return; }
+            drawAt=now+(s.Scene==2 ? .03 : s.Scene==3 ? .5 : Saving ? .083 : .048);
+            if(gif!=null)
+            {
+                try { gif.Advance(now); }
+                catch(Exception) { LoopError(); }
+            }
+            else if(s.Scene<2) visuals.Render(s.Scene,now,pulse);
+        }
+
+        void StageTime(double time)
+        {
+            Label("CardTime").Text=Label("Time").Text=ClockText(time);
+            OnStage<Border>("CardFill").Width=media.Duration>0 ? 482*Math.Min(1,time/media.Duration) : 0;
+            Label("End").Text=media.Duration>0 ? ClockText(media.Duration) : "–:––";
+            OnStage<Border>("Fill").Width=media.Duration>0 ? 1164*Math.Min(1,time/media.Duration) : 0;
+            StageLyrics(time+s.Offset);
+        }
+
+        void StageLyrics(double time)
+        {
+            bool plain=Get<ScrollViewer>("Reader").Visibility==Visibility.Visible;
+            bool timed=lyrics!=null && lyricIndex>=-1 && !plain;
+            bool hide=s.LyricStyle==2 || (!plain && !timed);
+            OnStage<StackPanel>("NoWords").Visibility=hide ? Visibility.Visible : Visibility.Collapsed;
+            OnStage<ScrollViewer>("Scroll").Visibility=!hide && plain ? Visibility.Visible : Visibility.Collapsed;
+            OnStage<StackPanel>("Verses").Visibility=!hide && !plain ? Visibility.Visible : Visibility.Collapsed;
+            Label("Clock").Visibility=hide ? Visibility.Hidden : Visibility.Visible;
+            Label("CardLine").Visibility=plain && !hide ? Visibility.Collapsed : Visibility.Visible;
+            OnStage<ScrollViewer>("CardScroll").Visibility=plain && !hide ? Visibility.Visible : Visibility.Collapsed;
+            if(hide)
+            {
+                Label("CardTitle").Text=s.LyricStyle==2 ? "NOW PLAYING" : Text("LyricsState").Text;
+                Label("CardLine").Text=Label("Song").Text;
+                Label("Incoming").Text=Label("Performer").Text;
+                Label("CardSong").Text=media.Playing ? "Now playing" : "Rimlight";
+                return;
+            }
+            Label("CardSong").Text=Label("Song").Text;
+            if(plain)
+            {
+                if(Label("Untimed").Text!=Text("Plain").Text)
+                {
+                    Label("CardPlain").Text=Label("Untimed").Text=Text("Plain").Text;
+                    Label("CardTitle").Text=Text("LyricsState").Text;
+                    Label("Incoming").Text=Label("Performer").Text;
+                    OnStage<ScrollViewer>("CardScroll").ScrollToTop();
+                    OnStage<ScrollViewer>("Scroll").ScrollToTop();
+                }
+                return;
+            }
+            if(stageIndex!=lyricIndex)
+            {
+                stageIndex=lyricIndex; stageWord=-2; runs.Clear();
+                Label("Past").Text=lyrics.At(stageIndex-1);
+                Label("Future").Text=lyrics.At(stageIndex+1);
+                Label("Incoming").Text=String.IsNullOrWhiteSpace(Label("Future").Text) ? Label("Performer").Text : Label("Future").Text;
+                var line=Label(s.Classic ? "Current" : "CardLine");
+                line.Inlines.Clear();
+                cues=lyrics.WordsAt(stageIndex,out genuine);
+                string value=lyrics.At(stageIndex);
+                line.FontSize=value.Length>95 ? 32 : value.Length>58 ? 40 : 51;
+                if(!s.Classic) line.FontSize=value.Length>80 ? 25 : value.Length>48 ? 30 : 35;
+                if(s.LyricStyle==1 || cues.Count==0 || cues.Count>150)
+                {
+                    line.Text=String.IsNullOrWhiteSpace(value) ? "♪" : value;
+                    Label("Timing").Text="LINE SYNC";
+                }
+                else
+                {
+                    Label("Timing").Text=genuine ? "WORD SYNC" : "ESTIMATED WORDS";
+                    foreach(var cue in cues)
+                    {
+                        var run=new Run(cue.Text) {Foreground=Later};
+                        line.Inlines.Add(run); runs.Add(run);
+                    }
+                }
+                Label("CardTitle").Text=Label("Timing").Text;
+                if(!testing && !Saving && SystemParameters.ClientAreaAnimation)
+                    line.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(.45,1,TimeSpan.FromMilliseconds(170)));
+            }
+            if(runs.Count==0) return;
+            int current=cues.FindLastIndex(c=>c.Start<=time);
+            if(current==stageWord) return;
+            stageWord=current;
+            for(int i=0;i<runs.Count;i++)
+                runs[i].Foreground=i==current ? FocusWord : i<current ? Sung : Later;
+        }
+    }
+}

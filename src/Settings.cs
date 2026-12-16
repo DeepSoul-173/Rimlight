@@ -1,0 +1,84 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+
+namespace Rimlight
+{
+    public sealed class Settings
+    {
+        public bool On = true, HideFull = true, OnlyMusic, Mono;
+        public int Intensity = 68, Spread = 54, Gain = 50, Mode, Palette;
+        public string Display = "primary";
+        public double Offset;
+        public int Edges=15, Rim=1, Softness=55, Speed=45, Reaction=68, Smoothing=35, Angle=0, Repeats=1;
+        public bool Reverse, Eco, Classic;
+        public int Response=67;
+        public int IdleMinutes=3, Scene, LyricStyle;
+        public string Backdrop="";
+        public bool AutoLyrics=true, AutoVideo=true;
+        public string[] Pairs = new string[7];
+        static readonly string FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Rimlight","settings.json");
+
+        internal static Settings Read()
+        {
+            try
+            {
+                if (!File.Exists(FileName)) return new Settings();
+                var v = new JavaScriptSerializer().Deserialize<Settings>(File.ReadAllText(FileName));
+                if (v==null) return new Settings();
+                if (v.Edges<1 || v.Edges>15) v.Edges=15;
+                if (v.Pairs==null || v.Pairs.Length!=7) v.Pairs=new string[7];
+                for(int i=0;i<7;i++)
+                    if(!Regex.IsMatch(v.Pairs[i]??"","^#[0-9a-fA-F]{6}#[0-9a-fA-F]{6}$")) v.Pairs[i]=null;
+                if(v.IdleMinutes<0 || v.IdleMinutes>30) v.IdleMinutes=3;
+                if(v.Scene<0 || v.Scene>3) v.Scene=0;
+                if(v.LyricStyle<0 || v.LyricStyle>2) v.LyricStyle=0;
+                if (v.Mode>=0 && v.Mode<=3 && v.Palette>=0 && v.Palette<=6) return v;
+            }
+            catch (Exception) {}
+            return new Settings();
+        }
+
+        internal void Save()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FileName));
+            File.WriteAllText(FileName+".tmp",new JavaScriptSerializer().Serialize(this));
+            if (File.Exists(FileName)) File.Replace(FileName+".tmp",FileName,null);
+            else File.Move(FileName+".tmp",FileName);
+        }
+    }
+
+    internal sealed partial class Lyrics
+    {
+        internal readonly List<KeyValuePair<double,string>> Lines = new List<KeyValuePair<double,string>>();
+        internal Lyrics(IEnumerable<string> input)
+        {
+            var time = new Regex(@"\[(\d{1,3}):(\d\d)(?:[.:](\d{1,3}))?\]");
+            foreach (var line in input)
+            {
+                string text = time.Replace(line,"").Trim();
+                foreach (Match stamp in time.Matches(line))
+                {
+                    double seconds = 60*int.Parse(stamp.Groups[1].Value) + int.Parse(stamp.Groups[2].Value)
+                        + int.Parse(stamp.Groups[3].Value.PadRight(3,'0'))/1000.0;
+                    Lines.Add(new KeyValuePair<double,string>(seconds,text));
+                }
+            }
+            Lines.Sort((a,b) => a.Key.CompareTo(b.Key));
+        }
+        internal int Find(double seconds)
+        {
+            int left=0,right=Lines.Count;
+            while(left<right)
+            {
+                int mid=left+(right-left)/2;
+                if(Lines[mid].Key<=seconds) left=mid+1;
+                else right=mid;
+            }
+            return left-1;
+        }
+        internal string At(int i) { return i<0 || i>=Lines.Count ? "" : Lines[i].Value; }
+    }
+}
