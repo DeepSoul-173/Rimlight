@@ -34,6 +34,12 @@ This is an on-screen effect. No HDMI box, bridge or physical lights are needed. 
 - Cycle **Word sync**, **Line sync** and **Clock**. Supported Lyricsfile word timestamps drive real word highlights. Without them, estimated highlights divide each timed line by word length and display *Estimated words*. Use line sync for exact line timing. Untimed lyrics scroll manually.
 - The idle timer uses a playing Windows media session. It skips other full-screen windows on the target monitor. In all-displays mode, the player uses the primary screen. This view is part of the unlocked desktop. Windows lock, screen-off and sleep policies still apply.
 
+## Constellation
+
+Press **C** in full screen or select **Constellation**. The current lyric word becomes a star and a trail connects the preceding words. With album colors selected, the glow changes to warm gold. Screen sync and custom palettes remain available, as does the **E** switch. Press **C** again to restore the previous player. The clock and track title remain visible when no timed lyrics are available.
+
+![Constellation layout with synthetic sample lyrics](docs/constellation.png)
+
 ## Battery and memory
 
 When unplugged, Rimlight lowers animation and capture rates. To use this profile while plugged in, turn on **Customize → Motion → Always use battery saver**. Screen sync slows down for unchanged pictures. Turning off edge lighting releases the drawing buffers. Audio analysis stops when idle modes do not need it. Locking or turning off the display suspends rendering. The compact panel uses software rendering and the full-screen player allows GPU acceleration. High-resolution video and animated images can use more resources.

@@ -104,6 +104,17 @@ namespace Rimlight
             SetScene(0);UpdateStage();StageLyrics(8.8);
             visuals.Render(0,1,.33);
             StageShot("album");
+            ToggleStars();
+            var sampleLyrics=new Lyrics(new[]{"[00:01.00]Follow the stars all the way home","[00:08.00]Good night"});
+            stars.Update(sampleLyrics,0,7.99,"Midnight",false);
+            Require(s.Stars && OnStage<System.Windows.Controls.Grid>("Starlight").Visibility==Visibility.Visible,"Constellation mode with recent words");
+            StageShot("constellation");
+            int position=stars.Position;
+            stars.Update(sampleLyrics,1,8.01,"Midnight",false);
+            Require(stars.Position==(position+1)%16,"Star motion across line breaks");
+            stars.Update(sampleLyrics,0,7.99,"Midnight",false);
+            Require(stars.Position==position,"Constellation resync after seeking");
+            ToggleStars();
             SetScene(3);
             var args=Environment.GetCommandLineArgs();
             int testMovie=Array.IndexOf(args,"--test-video");

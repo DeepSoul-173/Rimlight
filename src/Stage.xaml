@@ -130,9 +130,18 @@
       </Border>
      </StackPanel>
     </Grid>
+    <Grid Name="Starlight" Visibility="Collapsed" Background="#080911">
+     <Canvas Name="StarField" Width="1440" Height="810"/>
+     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,52,0,0">
+      <TextBlock Name="StarDate" FontSize="23" FontFamily="Georgia" HorizontalAlignment="Center" Foreground="#EEE3CD" Text="Wed 16 Dec"/>
+      <TextBlock Name="StarClock" FontSize="102" FontFamily="Georgia" HorizontalAlignment="Center" Foreground="#F5EBD6" Margin="0,-3,0,0" Text="22:24"/>
+     </StackPanel>
+     <TextBlock Name="StarStatus" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,116" FontSize="13" FontWeight="SemiBold" Foreground="#ABFFFFFF"/>
+    </Grid>
     <StackPanel Name="Dock" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,40" Orientation="Horizontal">
      <Button Name="Edges" Margin="5,0" ToolTip="Toggle edge lighting (E)"/>
      <Button Name="Layout" Margin="5,0" Content="Layout • Night" ToolTip="Switch between night cards and the album player"/>
+     <Button Name="Stars" Content="Constellation" Margin="5,0" ToolTip="Connect the words in a moving star trail (C)"/>
      <Button Name="Aura" Content="Aurora" Margin="5,0"/>
      <Button Name="Beat" Content="Pulse" Margin="5,0"/>
      <Button Name="Choose" Content="GIF / video" Margin="5,0" ToolTip="Choose a local animated GIF or muted video"/>

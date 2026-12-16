@@ -40,6 +40,7 @@ namespace Rimlight
         readonly Border[] disks = new Border[7];
         readonly SolidColorBrush liveDot = new SolidColorBrush();
         Palette selected, painted;
+        readonly Palette starLight=new Palette("#FFF0C1","#8D7958");
         double previous, phase, pulse, testUntil, loudUntil, nextBuild, checkAt;
         bool rebuild=true, locked, quitting, testing, failed;
         Lyrics lyrics;
@@ -420,7 +421,7 @@ namespace Rimlight
             }
             CheckIdle(now);
             bool show=StageActive && !Sleeping;
-            bool reactive=show && s.Scene<2;
+            bool reactive=show && !s.Stars && s.Scene<2;
             bool enabled=s.On && !Sleeping;
             audio.Saver=Saving;
             audio.Enabled=(enabled && (s.Mode==0 || s.OnlyMusic)) || reactive;
@@ -443,7 +444,8 @@ namespace Rimlight
                     foreach(var g in overlays) g.CheckForeground(s.HideFull && !demo && !show && s.Mode!=3);
                     checkAt=now+(Saving ? 1.5 : .85);
                 }
-                foreach(var g in overlays) g.Draw(selected,phase+s.Angle*Math.PI/180,power,s.Mode==3 && !demo ? now : -1, Saving,s.Response);
+                var edgePalette=show && s.Stars && s.Palette==0 && s.Mode!=3 ? starLight : selected;
+                foreach(var g in overlays) g.Draw(edgePalette,phase+s.Angle*Math.PI/180,power,s.Mode==3 && !demo ? now : -1, Saving,s.Response);
             }
             catch(Exception ex)
             {
@@ -468,7 +470,7 @@ namespace Rimlight
             }
             int delay=Sleeping ? 1250 : !active ? 360 : s.Mode==3 && !demo ? (Saving ? 100 : 50) :
                 s.Mode==2 && !demo ? 360 : Saving ? 80 : (s.Mode==0 && now>loudUntil && !demo ? 120 : 40);
-            if(!Sleeping && Reading) delay=Math.Min(delay,show && s.Scene<3 ? (Saving ? 85 : 50) : (media.Playing ? 90 : 300));
+            if(!Sleeping && Reading) delay=Math.Min(delay,show && !s.Stars && s.Scene<3 ? (Saving ? 85 : 50) : (media.Playing ? 90 : 300));
             if(frame.Interval.TotalMilliseconds!=delay) frame.Interval=TimeSpan.FromMilliseconds(delay);
         }
 

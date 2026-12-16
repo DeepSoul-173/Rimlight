@@ -25,6 +25,7 @@ namespace Rimlight
         Window stage;
         Visuals visuals;
         GifLoop gif;
+        Constellation stars;
         MediaElement film;
         bool idleOpened, mediaDialog;
         double dockUntil, checkIdle, drawAt, quietSince;
@@ -91,7 +92,7 @@ namespace Rimlight
                 if(gif!=null) { gif.Dispose(); gif=null; }
                 if(film!=null) { film.Close(); film=null; }
                 if(!testing) RenderOptions.ProcessRenderMode=RenderMode.SoftwareOnly;
-                stage=null; visuals=null; runs.Clear(); cues=null;
+                stage=null; visuals=null; stars=null; runs.Clear(); cues=null;
                 checkAt=0; checkIdle=clock.Elapsed.TotalSeconds+3;
                 RestartSearch();
             };
@@ -100,6 +101,7 @@ namespace Rimlight
             {
                 if(e.Key==Key.Escape || e.Key==Key.F11) { stage.Close(); e.Handled=true; return; }
                 RevealDock();
+                if(e.Key==Key.C) { ToggleStars(); e.Handled=true; }
                 if(e.Key==Key.E) { ToggleEdges(); e.Handled=true; }
                 if(e.Key==Key.Space) { e.Handled=true; await media.Control(0); }
             };
@@ -111,18 +113,20 @@ namespace Rimlight
             Control("PlayTrack").Click+=async (o,e)=>await media.Control(0);
             Control("BackTrack").Click+=async (o,e)=>await media.Control(-1);
             Control("NextTrack").Click+=async (o,e)=>await media.Control(1);
-            Control("Layout").Click+=(o,e)=>{ s.Classic=!s.Classic; Changed(); drawAt=0; };
+            Control("Layout").Click+=(o,e)=>{ if(s.Stars) ToggleStars(); else { s.Classic=!s.Classic; Changed(); drawAt=0; } };
+            Control("Stars").Click+=(o,e)=>ToggleStars();
             Control("Aura").Click+=(o,e)=>SetScene(0);
             Control("Beat").Click+=(o,e)=>SetScene(1);
             Control("Night").Click+=(o,e)=>SetScene(3);
             Control("Choose").Click+=(o,e)=>ChooseLoop();
             Control("Style").Click+=(o,e)=>
             {
+                if(s.Stars) { ToggleStars(); return; }
                 s.LyricStyle=(s.LyricStyle+1)%3; stageIndex=-4; Changed();
                 RestartSearch();
             };
             RevealDock();
-            SetScene(s.Scene);
+            if(!s.Stars) SetScene(s.Scene);
             UpdateStage();
             if(testing) return;
             var bounds=StageScreen().Bounds;
@@ -139,6 +143,19 @@ namespace Rimlight
             dockUntil=clock.Elapsed.TotalSeconds+5;
             OnStage<StackPanel>("Dock").Visibility=Visibility.Visible;
             stage.Cursor=null;
+        }
+
+        void ToggleStars()
+        {
+            s.Stars=!s.Stars;
+            if(s.Stars)
+            {
+                if(film!=null) { film.Close(); OnStage<Grid>("FilmLayer").Children.Clear(); film=null; }
+                if(gif!=null) { gif.Dispose(); gif=null; }
+                OnStage<Image>("Animated").Source=null;
+            }
+            else SetScene(s.Scene);
+            Changed(); RestartSearch(); RevealDock();
         }
 
         void ToggleEdges()
@@ -170,6 +187,8 @@ namespace Rimlight
 
         void SetScene(int scene)
         {
+            bool leaving=s.Stars;
+            s.Stars=false;
             s.Scene=scene;
             if(gif!=null) { gif.Dispose(); gif=null; }
             if(film!=null)
@@ -211,6 +230,7 @@ namespace Rimlight
             for(int i=0;i<4;i++) Control(names[i]).Background=i==scene ? ActiveChoice : NormalChoice;
             if(scene<2) visuals.Render(scene,0,0);
             drawAt=0;
+            if(leaving) { UpdateStage();RestartSearch(); }
             if(!testing && stage.IsVisible) { save.Stop(); save.Start(); }
         }
 
@@ -239,6 +259,17 @@ namespace Rimlight
             Label("CardSong").Text=Label("Song").Text;
             Control("PlayTrack").Content=Control("Toggle").Content;
             Control("BackTrack").IsEnabled=Control("NextTrack").IsEnabled=Control("PlayTrack").IsEnabled=media.Available;
+            if(s.Stars && stars==null) stars=new Constellation(OnStage<Canvas>("StarField"),Label("StarStatus"));
+            OnStage<Grid>("Starlight").Visibility=s.Stars ? Visibility.Visible : Visibility.Collapsed;
+            Control("Stars").Background=s.Stars ? ActiveChoice : NormalChoice;
+            Control("Style").Visibility=s.Stars ? Visibility.Collapsed : Visibility.Visible;
+            if(s.Stars)
+            {
+                foreach(var item in new[]{"Classic","Cards","Sky"}) OnStage<Grid>(item).Visibility=Visibility.Collapsed;
+                OnStage<Border>("Shade").Visibility=Visibility.Collapsed;
+                foreach(var item in new[]{"Aura","Beat","Choose","Night"}) Control(item).Background=NormalChoice;
+                Control("Layout").Content="Back to player";
+            }
             stageIndex=-4; lyricAt=0;
         }
 
@@ -258,9 +289,10 @@ namespace Rimlight
                 Label("Clock").Text=Label("LargeTime").Text=date.ToString("t");
                 Label("Today").Text=date.ToString("dddd, d MMMM");
                 Label("Date").Text=date.ToString("ddd, d MMM");
-                Label("NightTime").Text=date.ToString("H:mm");
+                Label("StarClock").Text=Label("NightTime").Text=date.ToString("HH:mm");
+                Label("StarDate").Text=date.ToString("ddd d MMM");
             }
-            if(now<drawAt) return;
+            if(s.Stars || now<drawAt) return;
             if(s.Scene<2 && !media.Playing && pulse<.015) { drawAt=now+.25; visuals.Render(s.Scene,now,0); return; }
             drawAt=now+(s.Scene==2 ? .03 : s.Scene==3 ? .5 : Saving ? .083 : .048);
             if(gif!=null)
@@ -277,7 +309,8 @@ namespace Rimlight
             OnStage<Border>("CardFill").Width=media.Duration>0 ? 482*Math.Min(1,time/media.Duration) : 0;
             Label("End").Text=media.Duration>0 ? ClockText(media.Duration) : "–:––";
             OnStage<Border>("Fill").Width=media.Duration>0 ? 1164*Math.Min(1,time/media.Duration) : 0;
-            StageLyrics(time+s.Offset);
+            if(s.Stars) stars.Update(lyrics,lyricIndex,time+s.Offset,Label("Song").Text,!Saving && !testing && SystemParameters.ClientAreaAnimation);
+            else StageLyrics(time+s.Offset);
         }
 
         void StageLyrics(double time)

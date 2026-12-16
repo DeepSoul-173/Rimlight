@@ -13,7 +13,7 @@ namespace Rimlight
         public string Display = "primary";
         public double Offset;
         public int Edges=15, Rim=1, Softness=55, Speed=45, Reaction=68, Smoothing=35, Angle=0, Repeats=1;
-        public bool Reverse, Eco, Classic;
+        public bool Reverse, Eco, Classic, Stars;
         public int Response=67;
         public int IdleMinutes=3, Scene, LyricStyle;
         public string Backdrop="";
