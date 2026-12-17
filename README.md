@@ -4,7 +4,9 @@ Rimlight adds a soft, click-through glow along your screen edges. It can follow 
 
 **[Download the Windows x64 ZIP](https://github.com/DeepSoul-173/Rimlight/releases/latest)** · [License](LICENSE)
 
-![Night layout with example track, timed lyrics and animated lines](docs/night.png)
+[![Try the interactive Rimlight demo. Switch scenes, change colors and adjust the glow.](docs/preview.png)](https://deepsoul-173.github.io/Rimlight/)
+
+**[Try Rimlight in your browser](https://deepsoul-173.github.io/Rimlight/)** · No installation required. Play the sample track, switch between Aurora, Pulse and Constellation, or try your own GIF or video. Sound starts muted. Screen sync uses the preview itself, and local files stay on your device.
 
 ## Updating from a previous version
 
@@ -31,6 +33,8 @@ Open **Effects → Use screen sync**. **Sample reach** measures how far inward R
 This is an on-screen effect. No HDMI box, bridge or physical lights are needed. Rimlight samples a small color grid from the selected desktop in memory. It never writes screen samples to disk or sends them online. Screen sync stays active over ordinary full-screen video. Exclusive display modes and protected content can block capture or overlays.
 
 ## Full-screen player
+
+![Windows Night layout with example track, timed lyrics and animated lines](docs/night.png)
 
 - **Night** centers a clock and two lyric cards. Switch **Layout** to see album art and lyrics side by side.
 - Move the pointer to show controls. **E** switches edge lighting independently of the music visuals. **Space** plays or pauses. **Esc** or **F11** closes the player.
