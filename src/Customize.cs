@@ -8,7 +8,7 @@ namespace Rimlight
 {
     internal sealed partial class App
     {
-        readonly string[] tabs={"Edges","Colors","Motion","Guide"};
+        readonly string[] tabs={"Edges","Colors","Motion","Guide","Effects"};
         readonly string[] edgeNames={"TopEdge","RightEdge","BottomEdge","LeftEdge"};
         readonly Border[] editorRings=new Border[7], editorDisks=new Border[7];
         Palette[] defaults;
@@ -50,6 +50,38 @@ namespace Rimlight
                     s.Edges=next;
                     RebuildSoon(); Changed();
                 };
+            }
+            Btn("OpenEffects").Click+=(o,e)=>OpenEditor(4);
+            Btn("TabEffects").Click+=(o,e)=>SelectTab(4);
+            Btn("StartSync").Click+=(o,e)=>{ s.Mode=3; s.On=true; testUntil=0; checkAt=0; Changed(); };
+            BindSlider("Reach",s.Reach,v=>s.Reach=(int)v);
+            BindSlider("Vibrance",s.Vibrance,v=>s.Vibrance=(int)v);
+            BindSlider("AutoPower",s.AutoPower,v=>{ s.AutoPower=(int)v; RebuildSoon(); });
+            BindSlider("AutoDepth",s.AutoDepth,v=>{ s.AutoDepth=(int)v; RebuildSoon(); });
+            BindSlider("RunSpeed",s.RunSpeed,v=>s.RunSpeed=(int)v);
+            BindSlider("TrailWidth",s.TrailWidth,v=>s.TrailWidth=(int)v);
+            BindSlider("RunGain",s.RunGain,v=>s.RunGain=(int)v);
+            BindSlider("TrailCount",s.TrailCount,v=>s.TrailCount=(int)v);
+            BindSlider("StarSpeed",s.StarSpeed,v=>s.StarSpeed=(int)v);
+            BindSlider("Halo",s.Halo,v=>s.Halo=(int)v);
+            BindSlider("Shade",s.Shade,v=>s.Shade=(int)v);
+            BindFlag("Runner",s.Runner,v=>s.Runner=v);
+            BindFlag("Multi",s.Multi,v=>{ s.Multi=v; if(v) s.Mono=false; });
+            BindFlag("ShiftStars",s.ShiftStars,v=>s.ShiftStars=v);
+            for(int i=0;i<6;i++)
+            {
+                int slot=i;
+                Btn("Stop"+i).Click+=(o,e)=>
+                {
+                    using(var picker=new System.Windows.Forms.ColorDialog { FullOpen=true,
+                        Color=System.Drawing.ColorTranslator.FromHtml(s.Spectrum[slot]) })
+                    {
+                        if(picker.ShowDialog()!=System.Windows.Forms.DialogResult.OK) return;
+                        s.Spectrum[slot]=String.Format("#{0:X2}{1:X2}{2:X2}",picker.Color.R,picker.Color.G,picker.Color.B);
+                        Changed();
+                    }
+                };
+                if(i<4) Btn("Theme"+i).Click+=(o,e)=>{ s.StarTheme=slot; Changed(); };
             }
             BindSlider("Rim",s.Rim,v=>{ s.Rim=(int)v; RebuildSoon(); });
             BindSlider("Depth",s.Spread,v=>{ s.Spread=(int)v; RebuildSoon(); });
@@ -102,6 +134,7 @@ namespace Rimlight
 
         void SetPair(string a,string b)
         {
+            s.Multi=false;
             if(s.Palette==0) s.Palette=6;
             s.Pairs[s.Palette]=(a+b).ToUpperInvariant();
             Changed();
@@ -118,6 +151,26 @@ namespace Rimlight
             updating=true;
             try
             {
+                Btn("StartSync").Content=s.Mode==3 && s.On ? "✓  Screen sync on" : "Use screen sync";
+                Range("Reach",s.Reach,"%");
+                Range("Vibrance",s.Vibrance,"%");
+                Range("AutoPower",s.AutoPower,"%");
+                Range("AutoDepth",s.AutoDepth,"%");
+                Range("RunSpeed",s.RunSpeed,"%");
+                Range("TrailWidth",s.TrailWidth,"%");
+                Range("RunGain",s.RunGain,"%");
+                Range("TrailCount",s.TrailCount,"");
+                Range("StarSpeed",s.StarSpeed,"%");
+                Range("Halo",s.Halo,"%");
+                Range("Shade",s.Shade,"%");
+                Get<CheckBox>("Runner").IsChecked=s.Runner;
+                Get<CheckBox>("Multi").IsChecked=s.Multi;
+                Get<CheckBox>("ShiftStars").IsChecked=s.ShiftStars;
+                for(int i=0;i<6;i++)
+                {
+                    Btn("Stop"+i).Background=new SolidColorBrush(spectrum[i]);
+                    if(i<4) Btn("Theme"+i).Background=Brush(i==s.StarTheme ? "#51436E" : "#282834");
+                }
                 Range("Intensity",s.Intensity,"%"); Range("PowerLevel",s.Intensity,"%");
                 Range("Spread",s.Spread," px"); Range("Depth",s.Spread," px");
                 Range("Gain",s.Gain,"%"); Range("Rim",s.Rim," px");

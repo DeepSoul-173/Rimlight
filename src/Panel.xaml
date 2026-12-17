@@ -135,6 +135,7 @@
    <Grid Grid.Row="2" Name="Main">
     <StackPanel>
      <Grid Margin="0,16,0,7"><TextBlock Text="Edge lighting" Style="{StaticResource Label}"/>
+      <Button Name="OpenEffects" Content="Effects" FontSize="13" Foreground="{StaticResource Accent}" Margin="0,0,84,0" HorizontalAlignment="Right"/>
       <Button Name="Customize" Content="Customize" FontSize="13" Foreground="{StaticResource Accent}" Margin="0,0,-8,0" HorizontalAlignment="Right"/>
      </Grid>
      <Border CornerRadius="12" Background="#22222D" Padding="4">
@@ -183,7 +184,7 @@
     <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="50"/><RowDefinition Height="*"/><RowDefinition Height="65"/></Grid.RowDefinitions>
     <Grid><TextBlock Text="Customize" FontWeight="SemiBold" FontSize="22" VerticalAlignment="Center"/>
      <Button Name="Done" Content="Done" Padding="14,6" VerticalAlignment="Center" HorizontalAlignment="Right" Background="#413857"/></Grid>
-    <Grid Grid.Row="1"><UniformGrid Rows="1" Height="36" Margin="-3,4,-3,0"><Button Name="TabEdges" Margin="3,0" FontSize="13" Background="#282834" Content="Edges"/><Button Name="TabColors" Margin="3,0" FontSize="13" Background="#282834" Content="Colors"/><Button Name="TabMotion" Margin="3,0" FontSize="13" Background="#282834" Content="Motion"/><Button Name="TabGuide" Margin="3,0" FontSize="13" Background="#282834" Content="Guide"/></UniformGrid></Grid>
+    <Grid Grid.Row="1"><UniformGrid Rows="1" Height="36" Margin="-3,4,-3,0"><Button Name="TabEdges" Margin="3,0" FontSize="13" Background="#282834" Content="Edges"/><Button Name="TabColors" Margin="3,0" FontSize="13" Background="#282834" Content="Colors"/><Button Name="TabMotion" Margin="3,0" FontSize="13" Background="#282834" Content="Motion"/><Button Name="TabEffects" Margin="3,0" FontSize="13" Background="#282834" Content="Effects"/><Button Name="TabGuide" Margin="3,0" FontSize="13" Background="#282834" Content="Guide"/></UniformGrid></Grid>
     <Grid Grid.Row="2" Margin="0,8,0,0">
      <StackPanel Name="EdgePage">
       <TextBlock Text="Screen edges" Margin="0,12,0,5" Style="{StaticResource Label}"/>
@@ -272,6 +273,91 @@
       <Grid Margin="0,14,0,0"><TextBlock Text="Always use battery saver" VerticalAlignment="Center"/><CheckBox Name="Eco" HorizontalAlignment="Right" AutomationProperties.Name="Always use battery saver"/></Grid>
       <TextBlock Text="Battery saver runs automatically when unplugged." Foreground="{StaticResource Muted}" FontSize="13" Margin="0,8,0,0"/>
      </StackPanel>
+     <ScrollViewer Name="EffectsPage" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+      <StackPanel Margin="0,0,13,15">
+       <Grid><TextBlock Text="Screen sync" Style="{StaticResource Label}" VerticalAlignment="Center"/>
+        <Button Name="StartSync" HorizontalAlignment="Right" Background="#51436E" FontSize="13" Padding="12,6" Content="Use screen sync"/>
+       </Grid>
+       <TextBlock Text="Reach samples farther into the picture. Bright, colorful areas can cast a deeper glow. Set either Auto slider to zero to keep it fixed." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="19" Margin="0,6,0,0"/>
+       <Grid Margin="0,10,0,0">
+        <TextBlock Text="Sample reach" VerticalAlignment="Center"/>
+        <Slider Name="Reach" Margin="136,0,62,0" Minimum="8" Maximum="48" AutomationProperties.Name="Sample reach"/>
+        <TextBlock Name="ReachValue" Style="{StaticResource Value}"/>
+       </Grid>
+       <Grid Margin="0,10,0,0">
+        <TextBlock Text="Color boost" VerticalAlignment="Center"/>
+        <Slider Name="Vibrance" Margin="136,0,62,0" Minimum="0" Maximum="100" AutomationProperties.Name="Color boost"/>
+        <TextBlock Name="VibranceValue" Style="{StaticResource Value}"/>
+       </Grid>
+       <Grid Margin="0,10,0,0">
+        <TextBlock Text="Auto intensity" VerticalAlignment="Center"/>
+        <Slider Name="AutoPower" Margin="136,0,62,0" Minimum="0" Maximum="100" AutomationProperties.Name="Auto intensity"/>
+        <TextBlock Name="AutoPowerValue" Style="{StaticResource Value}"/>
+       </Grid>
+       <Grid Margin="0,10,0,0">
+        <TextBlock Text="Auto depth" VerticalAlignment="Center"/>
+        <Slider Name="AutoDepth" Margin="136,0,62,0" Minimum="0" Maximum="100" AutomationProperties.Name="Auto depth"/>
+        <TextBlock Name="AutoDepthValue" Style="{StaticResource Value}"/>
+       </Grid>
+       <Grid Margin="0,13,0,0"><TextBlock Text="Beat running light" VerticalAlignment="Center" FontWeight="SemiBold"/><CheckBox Name="Runner" HorizontalAlignment="Right" AutomationProperties.Name="Beat running light"/></Grid>
+       <TextBlock Text="Each beat lights a moving trail around the screen. Reverse its direction in Motion." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="19" Margin="0,6,0,0"/>
+       <Grid Margin="0,10,0,0">
+        <TextBlock Text="Travel speed" VerticalAlignment="Center"/>
+        <Slider Name="RunSpeed" Margin="136,0,62,0" Minimum="0" Maximum="100" AutomationProperties.Name="Travel speed"/>
+        <TextBlock Name="RunSpeedValue" Style="{StaticResource Value}"/>
+       </Grid>
+       <Grid Margin="0,10,0,0">
+        <TextBlock Text="Trail width" VerticalAlignment="Center"/>
+        <Slider Name="TrailWidth" Margin="136,0,62,0" Minimum="5" Maximum="50" AutomationProperties.Name="Trail width"/>
+        <TextBlock Name="TrailWidthValue" Style="{StaticResource Value}"/>
+       </Grid>
+       <Grid Margin="0,10,0,0">
+        <TextBlock Text="Highlight" VerticalAlignment="Center"/>
+        <Slider Name="RunGain" Margin="136,0,62,0" Minimum="0" Maximum="100" AutomationProperties.Name="Highlight"/>
+        <TextBlock Name="RunGainValue" Style="{StaticResource Value}"/>
+       </Grid>
+       <Grid Margin="0,13,0,0"><TextBlock Text="Six-color lighting" VerticalAlignment="Center" FontWeight="SemiBold"/><CheckBox Name="Multi" HorizontalAlignment="Right" AutomationProperties.Name="Six-color lighting"/></Grid>
+       <TextBlock Text="Pick six colors for the edges, Aurora and Pulse. Screen sync always follows the picture." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="19" Margin="0,6,0,0"/>
+       <UniformGrid Rows="1" Height="42" Margin="-3,12,-3,0">
+        <Button Name="Stop0" Margin="3,0" ToolTip="Edit color 1" AutomationProperties.Name="Edit color 1"/>
+        <Button Name="Stop1" Margin="3,0" ToolTip="Edit color 2" AutomationProperties.Name="Edit color 2"/>
+        <Button Name="Stop2" Margin="3,0" ToolTip="Edit color 3" AutomationProperties.Name="Edit color 3"/>
+        <Button Name="Stop3" Margin="3,0" ToolTip="Edit color 4" AutomationProperties.Name="Edit color 4"/>
+        <Button Name="Stop4" Margin="3,0" ToolTip="Edit color 5" AutomationProperties.Name="Edit color 5"/>
+        <Button Name="Stop5" Margin="3,0" ToolTip="Edit color 6" AutomationProperties.Name="Edit color 6"/>
+       </UniformGrid>
+       <TextBlock Text="Constellation" Margin="0,18,0,0" Style="{StaticResource Label}"/>
+       <UniformGrid Rows="1" Height="34" Margin="-3,10,-3,0">
+        <Button Name="Theme0" Content="Gold" Margin="3,0" FontSize="12" Padding="1"/>
+        <Button Name="Theme1" Content="Spectrum" Margin="3,0" FontSize="12" Padding="1"/>
+        <Button Name="Theme2" Content="Album" Margin="3,0" FontSize="12" Padding="1"/>
+        <Button Name="Theme3" Content="Palette" Margin="3,0" FontSize="12" Padding="1"/>
+       </UniformGrid>
+       <Grid Margin="0,13,0,0"><TextBlock Text="Shift with music and words" VerticalAlignment="Center" FontWeight="SemiBold"/><CheckBox Name="ShiftStars" HorizontalAlignment="Right" AutomationProperties.Name="Shift with music and words"/></Grid>
+       <Grid Margin="0,10,0,0">
+        <TextBlock Text="Words in trail" VerticalAlignment="Center"/>
+        <Slider Name="TrailCount" Margin="136,0,62,0" Minimum="1" Maximum="7" AutomationProperties.Name="Words in trail"/>
+        <TextBlock Name="TrailCountValue" Style="{StaticResource Value}"/>
+       </Grid>
+       <Grid Margin="0,10,0,0">
+        <TextBlock Text="Color speed" VerticalAlignment="Center"/>
+        <Slider Name="StarSpeed" Margin="136,0,62,0" Minimum="0" Maximum="100" AutomationProperties.Name="Color speed"/>
+        <TextBlock Name="StarSpeedValue" Style="{StaticResource Value}"/>
+       </Grid>
+       <Grid Margin="0,10,0,0">
+        <TextBlock Text="Star glow" VerticalAlignment="Center"/>
+        <Slider Name="Halo" Margin="136,0,62,0" Minimum="0" Maximum="100" AutomationProperties.Name="Star glow"/>
+        <TextBlock Name="HaloValue" Style="{StaticResource Value}"/>
+       </Grid>
+       <TextBlock Text="Full screen" Margin="0,18,0,0" Style="{StaticResource Label}"/>
+       <Grid Margin="0,10,0,0">
+        <TextBlock Text="GIF / video tint" VerticalAlignment="Center"/>
+        <Slider Name="Shade" Margin="136,0,62,0" Minimum="0" Maximum="100" AutomationProperties.Name="GIF / video tint"/>
+        <TextBlock Name="ShadeValue" Style="{StaticResource Value}"/>
+       </Grid>
+       <TextBlock Text="Auto video (V) looks up the current song on Wikidata and plays a matching video on YouTube. Turn on Auto video in Lyrics to allow online matches." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="19" Margin="0,6,0,0"/>
+      </StackPanel>
+     </ScrollViewer>
      <ScrollViewer Name="GuidePage" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
       <ScrollViewer.Resources>
        <Style TargetType="ScrollBar">
@@ -291,9 +377,9 @@
        <TextBlock Text="Start listening" Margin="0,15,0,0" Style="{StaticResource Label}"/>
        <TextBlock Text="Turn on the switch at the top and play audio through your default Windows output. Test glow runs a silent six-second pulse when lighting is on. It uses your current brightness and edge choices." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,6,0,0"/>
        <TextBlock Text="Screen sync" Margin="0,15,0,0" Style="{StaticResource Label}"/>
-       <TextBlock Text="Screen sync maps 64 zones of the current picture to the matching monitor edges. It stays visible over full-screen video. Adjust Screen response in Motion. Protected or exclusive video may appear black. No screen data is stored or uploaded." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,6,0,0"/>
+       <TextBlock Text="Screen sync maps 64 zones of the current picture to the matching monitor edges. It stays visible over full-screen video. Use Effects for sample reach, color boost, auto intensity, depth and beat trails. Adjust response in Motion. Protected or exclusive video may appear black. No screen data is stored or uploaded." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,6,0,0"/>
        <TextBlock Text="Full-screen music" Margin="0,15,0,0" Style="{StaticResource Label}"/>
-       <TextBlock Text="Use Full screen or F11. Move the mouse for controls, press E for edges and Esc to leave. Press C for Constellation, a star trail that follows each word. Choose Aurora, Pulse, Dark or a local GIF or muted video. Word sync uses word timestamps when available and marks estimates. The idle timer runs only during playback and skips other full-screen apps. Windows lock and sleep still apply." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,6,0,0"/>
+       <TextBlock Text="Use Full screen or F11. Move the mouse for controls, press E for edges and Esc to leave. Press C for Constellation, a star trail that follows each word. Press V for a matched YouTube video, or choose Aurora, Pulse, Dark or a local loop. Word sync uses word timestamps when available and marks estimates. The idle timer runs only during playback and skips other full-screen apps. Windows lock and sleep still apply." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,6,0,0"/>
        <TextBlock Text="Edge lighting" Margin="0,15,0,0" Style="{StaticResource Label}"/>
        <TextBlock Text="Use the display menu at the bottom of Home to choose one screen or all of them. Under Edges, toggle individual sides. Rim width changes the solid line, spread sets the halo depth, and softness controls how gently it fades. Values scale with screen DPI." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,6,0,0"/>
        <TextBlock Text="Motion" Margin="0,15,0,0" Style="{StaticResource Label}"/>

@@ -21,7 +21,28 @@ namespace Rimlight
         readonly TranslateTransform move=new TranslateTransform();
         readonly ScaleTransform grow=new ScaleTransform();
         readonly SolidColorBrush bright=new SolidColorBrush(Color.FromRgb(255,246,220));
-        readonly SolidColorBrush dim=new SolidColorBrush(Color.FromRgb(197,186,156));
+        readonly SolidColorBrush[] colors=new SolidColorBrush[Count];
+        readonly RadialGradientBrush haloBrush=new RadialGradientBrush(Colors.Gold,Colors.Transparent);
+        internal Palette EdgePalette;
+        internal int TrailCount=Count;
+        internal void Tint(Settings s,Color[] stops,Palette pair,double time,double beat)
+        {
+            if(TrailCount!=s.TrailCount) { TrailCount=s.TrailCount; lastWord=-999; }
+            double shift=s.ShiftStars ? time*s.StarSpeed*.00038+Position*.084+beat*.043 : 0;
+            for(int i=0;i<Count;i++)
+            {
+                double t=shift+(Count-1-i)*.143;
+                Color c=s.StarTheme==1 ? Spectrum.At(stops,t) : Palette.Mix(pair.A,pair.B,.5-.5*Math.Cos(t*Math.PI*2));
+                colors[i].Color=Palette.Mix(c,Colors.White,.23);
+            }
+            var focus=colors[Count-1].Color;
+            EdgePalette=new Palette(focus,colors[Count-4].Color);
+            bright.Color=focus;
+            var shadow=(DropShadowEffect)labels[Count-1].Effect;
+            shadow.Color=focus; shadow.Opacity=s.Halo*.01;
+            haloBrush.GradientStops[0].Color=Color.FromArgb((byte)(s.Halo*(s.ShiftStars ? 2+beat*.55 : 2)),focus.R,focus.G,focus.B);
+            haloBrush.GradientStops[1].Color=Color.FromArgb(0,focus.R,focus.G,focus.B);
+        }
         readonly TextBlock note;
         readonly List<Lyrics.Cue> trail=new List<Lyrics.Cue>();
         Lyrics source;
@@ -42,11 +63,12 @@ namespace Rimlight
         internal Constellation(Canvas canvas,TextBlock status)
         {
             field=canvas; note=status;
+            for(int i=0;i<Count;i++) colors[i]=new SolidColorBrush(Colors.White);
             var rand=new Random(97);
             for(int i=0;i<86;i++)
             {
                 double d=rand.NextDouble()*1.8+.6;
-                var dot=new Ellipse { Width=d,Height=d,Opacity=.07+rand.NextDouble()*.24,Fill=bright };
+                var dot=new Ellipse { Width=d,Height=d,Opacity=.14+rand.NextDouble()*.39,Fill=colors[i%Count] };
                 Canvas.SetLeft(dot,rand.NextDouble()*1440); Canvas.SetTop(dot,rand.NextDouble()*810);
                 canvas.Children.Add(dot);
             }
@@ -54,13 +76,13 @@ namespace Rimlight
             shape.Freeze();
             for(int i=0;i<Count-1;i++)
             {
-                links[i]=new Line { Stroke=dim,StrokeThickness=1.4 };
+                links[i]=new Line { Stroke=colors[i],StrokeThickness=1.8 };
                 field.Children.Add(links[i]);
             }
             for(int i=0;i<Count;i++)
             {
-                points[i]=new Path { Data=shape,Fill=bright };
-                labels[i]=new TextBlock { Foreground=bright,TextAlignment=TextAlignment.Center,
+                points[i]=new Path { Data=shape,Fill=colors[i] };
+                labels[i]=new TextBlock { Foreground=colors[i],TextAlignment=TextAlignment.Center,
                     FontSize=17,FontWeight=FontWeights.SemiBold,TextTrimming=TextTrimming.CharacterEllipsis };
                 field.Children.Add(points[i]); field.Children.Add(labels[i]);
             }
@@ -68,8 +90,7 @@ namespace Rimlight
             active.FontWeight=FontWeights.Bold; active.Foreground=Brushes.White;
             active.RenderTransform=grow; active.RenderTransformOrigin=new Point(.5,0);
             active.Effect=new DropShadowEffect { Color=Color.FromRgb(255,222,176),BlurRadius=20,ShadowDepth=0,Opacity=.54 };
-            var halo=new Ellipse { Width=80,Height=80,Fill=new RadialGradientBrush(
-                Color.FromArgb(155,255,221,152),Color.FromArgb(0,255,221,152)) };
+            var halo=new Ellipse { Width=80,Height=80,Fill=haloBrush };
             Canvas.SetLeft(halo,6); Canvas.SetTop(halo,6); marker.Children.Add(halo);
             var ring=new Ellipse { Width=54,Height=54,Stroke=bright,StrokeThickness=1.3,Opacity=.8 };
             Canvas.SetLeft(ring,19); Canvas.SetTop(ring,19); marker.Children.Add(ring);
@@ -121,7 +142,7 @@ namespace Rimlight
                 HideTrail(); SetCurrent(new Point(720,395),"♪",false); return;
             }
             note.Text=exact ? "WORD SYNC" : "ESTIMATED WORDS";
-            int n=Math.Min(Count,current+1);
+            int n=Math.Min(TrailCount,current+1);
             // Older words retain their coordinates as the next line appears.
             int end=((baseIndex+current)%locations.Length+locations.Length)%locations.Length;
             Position=end;

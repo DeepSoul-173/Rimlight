@@ -7,7 +7,7 @@
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Foreground" Value="White"/>
    <Setter Property="Background" Value="#1EFFFFFF"/>
-   <Setter Property="Padding" Value="19,12"/>
+   <Setter Property="Padding" Value="14,12"/>
    <Setter Property="FontWeight" Value="SemiBold"/>
    <Setter Property="Template">
     <Setter.Value>
@@ -30,7 +30,7 @@
    <Setter Property="Background" Value="Transparent"/>
   </Style>
  </Window.Resources>
- <Grid ClipToBounds="True">
+ <Grid ClipToBounds="True" Background="#080912">
   <Grid Name="Sky" IsHitTestVisible="False" Background="#05050A" ClipToBounds="True">
    <Border Name="CloudA" Opacity=".72"/>
    <Border Name="CloudB" Opacity=".55"/>
@@ -52,6 +52,13 @@
     <TextBlock Name="Clock" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="65,46"/>
     <Grid Name="Player" HorizontalAlignment="Left" Width="396" Margin="126,0,0,0" VerticalAlignment="Center">
      <StackPanel>
+      <StackPanel Name="VideoPanel" Visibility="Collapsed">
+       <Grid Height="316" Background="#121320">
+        <TextBlock Name="VideoState" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Width="420" TextAlignment="Center" FontSize="20" Foreground="#DDD7F8"/>
+        <Grid Name="VideoHost"/>
+       </Grid>
+       <Button Name="OpenVideo" Content="Watch on YouTube" Padding="10,5" HorizontalAlignment="Center" Margin="0,10,0,0" FontSize="14"/>
+      </StackPanel>
       <Border Name="Album" Width="328" Height="328" CornerRadius="26" Background="#18FFFFFF">
        <Border.Effect><DropShadowEffect BlurRadius="56" ShadowDepth="16" Opacity=".35"/></Border.Effect>
        <Grid Name="Fallback">
@@ -144,6 +151,7 @@
      <Button Name="Stars" Content="Constellation" Margin="5,0" ToolTip="Connect the words in a moving star trail (C)"/>
      <Button Name="Aura" Content="Aurora" Margin="5,0"/>
      <Button Name="Beat" Content="Pulse" Margin="5,0"/>
+     <Button Name="OnlineClip" Content="Auto video" Margin="5,0" ToolTip="Match this song on Wikidata and load the YouTube player (V)"/>
      <Button Name="Choose" Content="GIF / video" Margin="5,0" ToolTip="Choose a local animated GIF or muted video"/>
      <Button Name="Night" Content="Dark" Margin="5,0"/>
      <Button Name="Style" Margin="5,0" ToolTip="Cycle through words, lines and clock"/>

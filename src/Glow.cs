@@ -31,7 +31,9 @@ namespace Rimlight
         readonly int side, depth, length, total, start, repeats, topInset, screenHeight;
         readonly bool left, right;
         readonly byte[] fade;
-        readonly int[] color;
+        readonly int[] color, profile;
+        readonly Settings settings;
+        System.Windows.Media.Color[] rampStops;
         readonly int[] ramp=new int[1024];
         Palette tint;
         readonly int[] slots;
@@ -61,13 +63,22 @@ namespace Rimlight
             slots=new int[length];
             for(int i=0;i<length;i++)
                 slots[i]=(int)((long)(start+(side<2 ? i : length-1-i))*1024*repeats/total);
-            fade = new byte[d];
-            for (int i=0; i<d; i++)
+            settings=options;
+            profile=new int[length];
+            // Quantize falloff once. Painting then costs a table read per pixel.
+            fade=new byte[d*33];
+            for(int level=0;level<=32;level++)
             {
-                int distance = Math.Max(0,i-rim+1);
-                double t = (double)distance / (d-rim+1);
-                double falloff = 6.25 - .05*options.Softness;
-                fade[i] = (byte)Math.Round(255 * (.76 * Math.Pow(1-t, falloff) + .24 * Math.Exp(-distance / 1.9)));
+                double energy=level/31.0;
+                double alpha=level==32 ? 1 : 1-options.AutoPower*.01*(1-energy);
+                double spread=level==32 ? 1 : 1-options.AutoDepth*.008*(1-energy);
+                for (int i=0; i<d; i++)
+                {
+                    int distance = Math.Max(0,i-rim+1);
+                    double t = (double)distance / ((d-rim+1)*spread);
+                    double falloff = 6.25 - .05*options.Softness;
+                    fade[level*d+i]=(byte)Math.Round(255*alpha*(.76*Math.Pow(Math.Max(0,1-t),falloff)+.24*Math.Exp(-distance/1.9)));
+                }
             }
             var header = new Header { Size=40, Width=size.Width, Height=-size.Height, Planes=1, Bits=32 };
             dc = CreateCompatibleDC(IntPtr.Zero);
@@ -79,34 +90,55 @@ namespace Rimlight
                 X=origin.X, Y=origin.Y, Width=size.Width, Height=size.Height });
         }
 
+        static int Lift(int channel,double amount)
+        {
+            return Math.Min(255,(int)(channel+(155+channel*.6)*amount));
+        }
+
         static int Premultiply(int rgb, int a)
         {
             return (a << 24) | ((((rgb & 0xff00ff) * (a+1)) >> 8) & 0xff00ff)
                 | ((((rgb & 0xff00) * (a+1)) >> 8) & 0xff00);
         }
 
-        internal unsafe void Paint(Palette p, double phase, double strength,ScreenColors screen)
+        internal unsafe int Pixel(int x,int y) { return ((int*)pixels)[y*size.Width+x]; }
+
+        internal unsafe void Paint(Palette p,double phase,double strength,ScreenColors screen,Runner runner,System.Windows.Media.Color[] stops)
         {
-            if(screen==null)
+            if(screen==null && (tint.A!=p.A || tint.B!=p.B || rampStops!=stops))
             {
-                if(tint.A!=p.A || tint.B!=p.B)
+                for(int i=0;i<1024;i++)
                 {
-                    for(int i=0;i<1024;i++)
-                    {
-                        var c=Palette.Mix(p.A,p.B,.5-.5*Math.Cos(i*Math.PI/512));
-                        ramp[i]=(c.R<<16)|(c.G<<8)|c.B;
-                    }
-                    tint=p;
+                    var c=stops==null ? Palette.Mix(p.A,p.B,.5-.5*Math.Cos(i*Math.PI/512)) : Spectrum.At(stops,i/1024.0);
+                    ramp[i]=(c.R<<16)|(c.G<<8)|c.B;
                 }
-                int offset=(int)(phase*512/Math.PI);
-                for(int i=0;i<length;i++) color[i]=ramp[(slots[i]+offset)&1023];
+                tint=p; rampStops=stops;
             }
-            else
+            int offset=(int)(phase*512/Math.PI);
+            for(int i=0;i<length;i++)
             {
-                for(int i=0;i<length;i++)
+                if(screen==null)
+                {
+                    color[i]=ramp[(slots[i]+offset)&1023];
+                    profile[i]=32*depth;
+                }
+                else
                 {
                     var c=screen.At(side,side%2==0 ? (double)i/length : (double)(i+topInset)/screenHeight);
                     color[i]=(c.R<<16)|(c.G<<8)|c.B;
+                    profile[i]=(int)(ScreenColors.Energy(c)*31+.5)*depth;
+                }
+                if(runner!=null && runner.Active)
+                {
+                    double t=(start+(side<2 ? i : length-1-i))/(double)total;
+                    double k=runner.Light(t,settings.Reverse);
+                    if(k>0)
+                    {
+                        int rgb=color[i];
+                        int r=Lift(rgb>>16,k),g=Lift((rgb>>8)&255,k),b=Lift(rgb&255,k);
+                        color[i]=(r<<16)|(g<<8)|b;
+                        profile[i]=Math.Max(profile[i],(int)(k*31)*depth);
+                    }
                 }
             }
             int* data = (int*)pixels;
@@ -117,10 +149,10 @@ namespace Rimlight
                     int* row = data + (side == 0 ? y : depth-1-y) * length;
                     for (int x=0; x<y; x++)
                     {
-                        row[x] = left ? Premultiply(color[0], fade[x]) : Premultiply(color[x], fade[y]);
-                        row[length-1-x] = right ? Premultiply(color[length-1], fade[x]) : Premultiply(color[length-1-x], fade[y]);
+                        row[x] = left ? Premultiply(color[0], fade[profile[0]+x]) : Premultiply(color[x], fade[profile[x]+y]);
+                        row[length-1-x] = right ? Premultiply(color[length-1], fade[profile[length-1]+x]) : Premultiply(color[length-1-x], fade[profile[length-1-x]+y]);
                     }
-                    for (int x=y; x<length-y; x++) row[x] = Premultiply(color[x], fade[y]);
+                    for (int x=y; x<length-y; x++) row[x] = Premultiply(color[x], fade[profile[x]+y]);
                 }
             }
             else
@@ -129,9 +161,10 @@ namespace Rimlight
                 {
                     int* row = data + y * depth;
                     for (int x=0; x<depth; x++)
-                        row[x] = Premultiply(color[y], fade[side == 1 ? depth-1-x : x]);
+                        row[x] = Premultiply(color[y], fade[profile[y]+(side == 1 ? depth-1-x : x)]);
                 }
             }
+            if(strength<=0) return;
             var blend = new Blend { Alpha=(byte)Math.Round(255 * Math.Min(1, strength)), Format=1 };
             var zero = new Point();
             if (!UpdateLayeredWindow(Handle, IntPtr.Zero, ref origin, ref size, dc, ref zero, 0, ref blend, 2))
@@ -164,16 +197,20 @@ namespace Rimlight
         bool shown;
         ScreenColors sampler;
         readonly int sampleDepth;
+        readonly Settings settings;
+        bool wasMoving;
+        System.Windows.Media.Color[] lastStops;
         double sampleAt;
         internal bool SampleFailed;
         Palette last;
         double angle, power;
         internal Glow(Screen screen, Settings options)
         {
-            bounds = screen.Bounds;
+            settings=options; bounds = screen.Bounds;
             uint dx, dy;
             if (GetDpiForMonitor(MonitorFromPoint(bounds.Location, 2), 0, out dx, out dy) != 0) dx=96;
             int width=options.Spread+options.Rim;
+            if(options.Mode==3) width+=(int)(options.Spread*options.AutoDepth*.005);
             int rim=(int)Math.Round(options.Rim*dx/96.0);
             int depth = Math.Min(Math.Min(bounds.Width, bounds.Height)/3, Math.Max(3,(int)(width*dx/96)));
             sampleDepth=depth;
@@ -204,7 +241,7 @@ namespace Rimlight
         }
 
         bool obscured;
-        internal void Draw(Palette p, double phase, double strength, double screenTime=-1,bool saving=false,int response=67)
+        internal void Draw(Palette p, double phase, double strength, double screenTime=-1,bool saving=false,Runner runner=null,System.Windows.Media.Color[] stops=null)
         {
             if (obscured || strength < .002)
             {
@@ -212,25 +249,32 @@ namespace Rimlight
                 shown=false;
                 return;
             }
+            bool moving=runner!=null && runner.Active;
+            bool animate=moving || wasMoving;
             if(screenTime>=0)
             {
-                if(shown && screenTime<sampleAt) return;
                 if(sampler==null) sampler=new ScreenColors(bounds,sampleDepth);
-                sampler.Response=.14+.008*response;
-                bool failed=SampleFailed;
-                SampleFailed=!sampler.Capture();
-                bool unchanged=!SampleFailed && !failed && sampler.Change<=2 && shown && power==strength;
-                sampleAt=screenTime+(unchanged || SampleFailed ? (saving ? .42 : .2) : (saving ? .095 : .045));
-                if(unchanged) return;
+                if(!shown || screenTime>=sampleAt)
+                {
+                    sampler.Response=.14+.008*settings.Response;
+                    sampler.Reach=settings.Reach; sampler.Vibrance=settings.Vibrance;
+                    bool failed=SampleFailed;
+                    SampleFailed=!sampler.Capture();
+                    bool stable=!SampleFailed && !failed && sampler.Change<=2 && shown;
+                    sampleAt=screenTime+(stable || SampleFailed ? (saving ? .42 : .18) : (saving ? .095 : .045));
+                    if(stable && power==strength && !animate) return;
+                }
+                else if(!animate && power==strength) return;
                 if(SampleFailed) strength=0;
             }
             else if(sampler!=null)
             {
                 sampler.Dispose(); sampler=null; shown=false; SampleFailed=false;
             }
-            else if (shown && (Math.Abs(phase-angle)<(saving ? .038 : .023) || p.A==p.B)
+            else if (shown && !animate && lastStops==stops && (Math.Abs(phase-angle)<(saving ? .038 : .023) || (stops==null && p.A==p.B))
                 && Math.Abs(strength-power)<.006 && p.A==last.A && p.B==last.B) return;
-            foreach (var s in strips) s.Paint(p,phase,strength,sampler);
+            foreach (var s in strips) s.Paint(p,phase,strength,sampler,runner,stops);
+            wasMoving=moving; lastStops=stops;
             angle=phase; power=strength; last=p; shown=true;
         }
         public void Dispose() { if(sampler!=null) sampler.Dispose(); foreach (var s in strips) s.Dispose(); strips.Clear(); }

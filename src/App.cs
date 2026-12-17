@@ -40,6 +40,11 @@ namespace Rimlight
         readonly Border[] disks = new Border[7];
         readonly SolidColorBrush liveDot = new SolidColorBrush();
         Palette selected, painted;
+        readonly Runner runner=new Runner();
+        Color[] spectrum, paintedStops;
+        string spectrumKey;
+        int builtMode=-1;
+        Color[] MultiStops { get { return s.Multi && !s.Mono ? spectrum : null; } }
         readonly Palette starLight=new Palette("#FFF0C1","#8D7958");
         double previous, phase, pulse, testUntil, loudUntil, nextBuild, checkAt;
         bool rebuild=true, locked, quitting, testing, failed;
@@ -59,7 +64,12 @@ namespace Rimlight
             {
                 RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
                 var app = new App { ShutdownMode=ShutdownMode.OnExplicitShutdown, testing=check };
-                if (online) return RunOnlineChecks();
+                if (online)
+                {
+                    int resultOnline=RunOnlineChecks();
+                    if(args.Contains("--check-embed")) app.CheckEmbed();
+                    return resultOnline;
+                }
                 if (check) return app.RunChecks();
                 bool first;
                 app.mutex = new Mutex(true, @"Local\Rimlight.Mutex.1",out first);
@@ -125,7 +135,7 @@ namespace Rimlight
             BindCommand("Rewind",-15); BindCommand("Forward",15);
             BindFlag("Power",s.On,v=>s.On=v);
             BindFlag("OnlyMusic",s.OnlyMusic,v=>s.OnlyMusic=v);
-            BindFlag("Mono",s.Mono,v=>s.Mono=v);
+            BindFlag("Mono",s.Mono,v=>{s.Mono=v; if(v) s.Multi=false;});
             BindFlag("HideFull",s.HideFull,v=>s.HideFull=v);
             BindSlider("Intensity",s.Intensity,v=>s.Intensity=(int)v);
             BindSlider("Gain",s.Gain,v=>s.Gain=(int)v);
@@ -207,7 +217,7 @@ namespace Rimlight
                     BorderThickness=new Thickness(2),Child=disk };
                 var button=new Button { Content=ring,Padding=new Thickness(0),ToolTip=i==6 ? "Edit custom colors" : names[i] };
                 System.Windows.Automation.AutomationProperties.SetName(button,names[i]);
-                button.Click+=(o,e)=>{ s.Palette=index; Changed(); if(index==6) OpenEditor(1); };
+                button.Click+=(o,e)=>{ s.Palette=index; s.Multi=false; Changed(); if(index==6) OpenEditor(1); };
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width=GridLength.Auto });
                 Grid.SetColumn(button,2*i);
                 grid.Children.Add(button);
@@ -248,7 +258,10 @@ namespace Rimlight
                 string pair=s.Pairs[i];
                 palettes[i]=pair==null ? defaults[i] : new Palette(pair.Substring(0,7),pair.Substring(7));
             }
-            Text("PaletteName").Text=s.Mode==3 ? "Screen colors • 64 zones" : names[s.Palette];
+            if(builtMode!=s.Mode) { builtMode=s.Mode; RebuildSoon(); }
+            string key=String.Concat(s.Spectrum);
+            if(spectrumKey!=key) { spectrumKey=key; spectrum=Array.ConvertAll(s.Spectrum,Palette.Parse); }
+            Text("PaletteName").Text=s.Mode==3 ? "Screen colors • 64 zones" : s.Multi ? "Six colors" : names[s.Palette];
             Text("EdgeState").Text=s.On ? "Edge light on" : "Edge light off";
             Btn("Test").IsEnabled=s.On;
             if(!s.On) testUntil=0;
@@ -261,14 +274,15 @@ namespace Rimlight
             }
             for(int i=0;i<rings.Length;i++)
             {
-                rings[i].BorderBrush=i==s.Palette ? Brushes.White : Brushes.Transparent;
+                rings[i].BorderBrush=!s.Multi && i==s.Palette ? Brushes.White : Brushes.Transparent;
                 disks[i].Background=new LinearGradientBrush(palettes[i].A,palettes[i].B,45);
             }
             selected=palettes[s.Palette];
             if(s.Mono) selected=new Palette(selected.A,selected.A);
-            if(painted.A!=selected.A || painted.B!=selected.B)
+            if(painted.A!=selected.A || painted.B!=selected.B || paintedStops!=MultiStops)
             {
-                Get<Border>("Artwork").Background=Artwork.Make(selected);
+                Get<Border>("Artwork").Background=Artwork.Make(selected,MultiStops);
+                paintedStops=MultiStops;
                 painted=selected;
             }
             Get<CheckBox>("Power").IsChecked=s.On;
@@ -421,14 +435,15 @@ namespace Rimlight
             }
             CheckIdle(now);
             bool show=StageActive && !Sleeping;
-            bool reactive=show && !s.Stars && s.Scene<2;
+            bool reactive=show && (s.Stars ? s.ShiftStars : s.Scene<2);
             bool enabled=s.On && !Sleeping;
             audio.Saver=Saving;
-            audio.Enabled=(enabled && (s.Mode==0 || s.OnlyMusic)) || reactive;
+            audio.Enabled=(enabled && (s.Mode==0 || s.OnlyMusic || s.Runner)) || reactive;
             if(audio.Level>.025) loudUntil=now+1.3;
             bool active=enabled && (!s.OnlyMusic || demo || media.Playing || now<loudUntil);
             double amount=demo ? Math.Exp(-((6-testUntil+now)%.5)*7) :
-                s.Mode!=0 && !reactive ? 0 : Math.Min(1,audio.Level*(.35+s.Gain*.024));
+                s.Mode!=0 && !reactive && !s.Runner ? 0 : Math.Min(1,audio.Level*(.35+s.Gain*.024));
+            runner.Update(s,now,dt,amount,active);
             pulse+=(amount-pulse)*(1-Math.Exp(-dt*(amount>pulse ? 60-s.Smoothing*.48 : 21-s.Smoothing*.17)));
             if(s.Mode==2 && !demo) phase=0;
             else if(active) phase+=dt*((s.Mode==1 ? .45 : .20)+pulse*.9)*(s.Speed/45.0)*(s.Reverse ? -1 : 1);
@@ -444,13 +459,15 @@ namespace Rimlight
                     foreach(var g in overlays) g.CheckForeground(s.HideFull && !demo && !show && s.Mode!=3);
                     checkAt=now+(Saving ? 1.5 : .85);
                 }
-                var edgePalette=show && s.Stars && s.Palette==0 && s.Mode!=3 ? starLight : selected;
-                foreach(var g in overlays) g.Draw(edgePalette,phase+s.Angle*Math.PI/180,power,s.Mode==3 && !demo ? now : -1, Saving,s.Response);
+                bool starEdges=show && s.Stars && stars!=null && s.Mode!=3;
+                var edgePalette=starEdges ? stars.EdgePalette : selected;
+                foreach(var g in overlays) g.Draw(edgePalette,phase+s.Angle*Math.PI/180,power,s.Mode==3 && !demo ? now : -1, Saving,runner,starEdges ? null : MultiStops);
             }
             catch(Exception ex)
             {
                 failed=true; DropOverlays(); Text("Status").ToolTip=ex.Message;
             }
+            if(browser!=null) FollowClip();
             if(show) RenderStage(now);
             if(!Sleeping && (show || win.IsVisible)) TrackTime(now);
             if(!show && win.IsVisible && now>=nextPanel)
@@ -468,7 +485,7 @@ namespace Rimlight
                 var backdrop=Get<Border>("Artwork");
                 if(Math.Abs(backdrop.Opacity-light)>.035) backdrop.Opacity=light;
             }
-            int delay=Sleeping ? 1250 : !active ? 360 : s.Mode==3 && !demo ? (Saving ? 100 : 50) :
+            int delay=Sleeping ? 1250 : !active ? 360 : s.Runner && (runner.Active || now<loudUntil || demo) ? (Saving ? 80 : 33) : s.Runner && !demo && s.Mode==2 ? 90 : s.Mode==3 && !demo ? (Saving ? 100 : 50) :
                 s.Mode==2 && !demo ? 360 : Saving ? 80 : (s.Mode==0 && now>loudUntil && !demo ? 120 : 40);
             if(!Sleeping && Reading) delay=Math.Min(delay,show && !s.Stars && s.Scene<3 ? (Saving ? 85 : 50) : (media.Playing ? 90 : 300));
             if(frame.Interval.TotalMilliseconds!=delay) frame.Interval=TimeSpan.FromMilliseconds(delay);

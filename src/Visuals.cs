@@ -60,12 +60,19 @@ namespace Rimlight
                 { RadiusX=radius,RadiusY=radius*1.3 };
         }
 
-        internal void ColorsFor(Palette pair)
+        internal void ColorsFor(Palette pair,Color[] stops)
         {
-            a.GradientStops[0].Color=pair.A; b.GradientStops[0].Color=pair.B;
-            ink.GradientStops[0].Color=pair.A; ink.GradientStops[1].Color=pair.B;
+            a.GradientStops[0].Color=stops==null ? pair.A : stops[0];
+            b.GradientStops[0].Color=stops==null ? pair.B : stops[3];
+            ink.GradientStops.Clear();
+            Color[] gradient=stops ?? new[]{pair.A,pair.B};
+            for(int i=0;i<gradient.Length;i++)
+                ink.GradientStops.Add(new GradientStop(gradient[i],i/(double)(gradient.Length-1)));
             for(int i=0;i<bars.Length;i++)
-                bars[i].Fill=new SolidColorBrush(Palette.Mix(pair.A,pair.B,i/(double)(bars.Length-1)));
+            {
+                double t=i/(double)(bars.Length-1);
+                bars[i].Fill=new SolidColorBrush(stops==null ? Palette.Mix(pair.A,pair.B,t) : Spectrum.At(stops,t*5/6));
+            }
         }
 
         internal void Render(int scene,double t,double energy)

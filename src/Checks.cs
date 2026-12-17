@@ -69,6 +69,37 @@ namespace Rimlight
             Require(opened && loops==2 && s.Scene==2,"Local muted video opens and loops");
         }
 
+        void CheckEmbed()
+        {
+            Initialize();
+            EnterStage(false);
+            stage.ShowActivated=false;
+            stage.ShowInTaskbar=false;
+            stage.Left=SystemParameters.VirtualScreenLeft-2000;
+            stage.Top=SystemParameters.VirtualScreenTop-1100;
+            stage.Show();
+            SetScene(4);
+            var loop=new DispatcherFrame();
+            var deadline=DateTime.UtcNow.AddSeconds(26);
+            var timer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(100) };
+            timer.Tick+=(o,e)=>{
+                if(clipReady || browser==null || DateTime.UtcNow>deadline) loop.Continue=false;
+            };
+            System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher));
+            OpenClip("4NRXx6U8ABQ");
+            timer.Start();
+            Dispatcher.PushFrame(loop);
+            timer.Stop();
+            try
+            {
+                Require(clipReady && browser!=null && browser.CoreWebView2.IsMuted,
+                    "Muted YouTube player ready without autoplay"+(clipReady ? "" : " / "+Label("VideoState").Text));
+                SetScene(0);
+                Require(browser==null && clipId==null,"Release embedded player on scene change");
+            }
+            finally { stage.Close(); }
+        }
+
         void CheckStage()
         {
             using(var sample=new System.Drawing.Bitmap(128,80,System.Drawing.Imaging.PixelFormat.Format32bppRgb))
@@ -81,6 +112,39 @@ namespace Rimlight
                 Require(match.At(3,.5).R>240 && match.At(1,.5).B>240 && match.At(0,.2).R>240 && match.At(2,.8).B>240,"Spatial screen mapping on all four edges");
                 match.Update(sample);
                 Require(match.Change==0,"No redraw for a static picture");
+                match.Response=1;
+                g.Clear(System.Drawing.Color.Black);
+                g.FillRectangle(System.Drawing.Brushes.OrangeRed,0,20,64,8);
+                g.FillRectangle(System.Drawing.Brushes.DarkBlue,64,20,64,8);
+                match.Reach=15; match.Update(sample);
+                Require(match.At(0,.25).R==0,"Narrow sampling excludes distant colors");
+                match.Reach=40; match.Update(sample);
+                Require(match.At(0,.25).R>245 && match.At(0,.75).B>140 && match.At(2,.25).R==0,
+                    "Wide sampling reaches past letterboxing and preserves edge position");
+                Require(ScreenColors.Energy(match.At(0,.25))>ScreenColors.Energy(match.At(0,.75)) &&
+                    ScreenColors.Energy(match.At(2,.25))==0,"Bright, dim and black zones have distinct energy");
+                var area=new System.Drawing.Rectangle(0,0,640,360);
+                using(var strip=new Strip(area,0,80,1,new Settings { AutoPower=100,AutoDepth=100 }))
+                {
+                    strip.Paint(selected,0,0,match,null,null);
+                    int hot=strip.Pixel(160,0), cool=strip.Pixel(480,0);
+                    Require((hot>>16&255)>230 && (cool&255)>0 && (hot>>24&255)>(cool>>24&255),
+                        "Rendered edge preserves local hue and modulates intensity");
+                    Require((strip.Pixel(160,28)>>24&255)>(strip.Pixel(480,28)>>24&255) && strip.Pixel(160,79)==0,
+                        "Adaptive falloff reaches deeper on highlights and fades to clear");
+                    strip.Paint(selected,0,0,null,null,spectrum);
+                    int still=strip.Pixel(80,0);
+                    var spark=new Runner();
+                    spark.Update(new Settings{Runner=true},.09,.09,.9,true);
+                    strip.Paint(selected,0,0,null,spark,spectrum);
+                    Require(still!=strip.Pixel(80,0),"Running highlight changes the rendered six-color edge");
+                }
+                g.Clear(System.Drawing.Color.Gray);
+                g.FillRectangle(System.Drawing.Brushes.Teal,16,0,8,18);
+                match.Vibrance=0; match.Update(sample); var plain=match.At(0,20.0/128);
+                match.Vibrance=85; match.Update(sample); var vivid=match.At(0,20.0/128);
+                Require(vivid.G-vivid.R>plain.G-plain.R && match.At(0,.8).R==match.At(0,.8).G,
+                    "Boost local chroma and preserve neutrals");
             }
             Require(Due(3,180001,true,false) && !Due(3,179900,true,false) && !Due(3,180001,false,false) &&
                 !Due(3,185000,true,true) && !Due(0,300000,true,false),"Idle timer and playback gates");
@@ -108,13 +172,23 @@ namespace Rimlight
             var sampleLyrics=new Lyrics(new[]{"[00:01.00]Follow the stars all the way home","[00:08.00]Good night"});
             stars.Update(sampleLyrics,0,7.99,"Midnight",false);
             Require(s.Stars && OnStage<System.Windows.Controls.Grid>("Starlight").Visibility==Visibility.Visible,"Constellation mode with recent words");
+            var star=stars.EdgePalette.A;
+            TintStars(7.99);
+            Require(stars.EdgePalette.A!=star,"Adaptive star colors change with playback");
             StageShot("constellation");
+            s.ShiftStars=false; s.TrailCount=3;
+            TintStars(7.99); star=stars.EdgePalette.A; TintStars(126);
+            stars.Update(sampleLyrics,0,7.99,"Midnight",false);
+            Require(stars.TrailCount==3 && star==stars.EdgePalette.A,"Fixed star colors and adjustable word count");
             int position=stars.Position;
             stars.Update(sampleLyrics,1,8.01,"Midnight",false);
             Require(stars.Position==(position+1)%16,"Star motion across line breaks");
             stars.Update(sampleLyrics,0,7.99,"Midnight",false);
             Require(stars.Position==position,"Constellation resync after seeking");
             ToggleStars();
+            SetScene(4); ShowVideo(null);
+            Require(VideoScene && browser==null && Label("VideoState").Text.Contains("No video"),"No unrelated video on a missing match");
+            StageShot("autovideo");
             SetScene(3);
             var args=Environment.GetCommandLineArgs();
             int testMovie=Array.IndexOf(args,"--test-video");
@@ -186,6 +260,22 @@ namespace Rimlight
             SelectTab(1); Snapshot("colors");
             SelectTab(2); Snapshot("motion");
             SelectTab(3); Snapshot("guide");
+            SelectTab(4); Snapshot("effects");
+            s.Multi=true; Refresh(); Page("Main"); Snapshot("spectrum"); OpenEditor(4);
+            Get<System.Windows.Controls.ScrollViewer>("EffectsPage").ScrollToEnd(); Snapshot("effects2");
+            Get<System.Windows.Controls.Slider>("Reach").Value=47;
+            Btn("StartSync").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Require(s.Mode==3 && s.On && s.Reach==47,"Screen sync shortcut and sampling controls");
+            var testRunner=new Runner();
+            s.Runner=true;
+            testRunner.Update(s,.05,.05,0,true);
+            Require(!testRunner.Active,"No running highlights in silence");
+            testRunner.Update(s,.1,.05,.8,true);
+            Require(testRunner.Active && testRunner.Light(.04,false)>testRunner.Light(.5,false),"Beat triggers localized moving light");
+            for(int i=0;i<60;i++) testRunner.Update(s,.15+i*.05,.05,.8,true);
+            Require(!testRunner.Active,"Sustained volume does not repeatedly trigger a beat");
+            Require(Spectrum.At(spectrum,0)==Spectrum.At(spectrum,1) && Spectrum.At(spectrum,.5)==spectrum[3],"Six-stop color ramp wraps cleanly");
+            ResetAll();
             SetPair("#FF1000","#005533");
             Require(s.Palette==6 && Hex(selected.A)=="#FF1000","Album edits saved as custom");
             Get<System.Windows.Controls.Slider>("Depth").Value=75;

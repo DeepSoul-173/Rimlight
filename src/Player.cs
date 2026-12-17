@@ -90,7 +90,7 @@ namespace Rimlight
                 }
             }
             if(!track.Valid) VideoButton("No track",false,"Waiting for a song");
-            else if(!s.AutoVideo || StageActive) VideoButton("Video off",false,"Enable Auto video to check Wikidata");
+            else if(!s.AutoVideo || (StageActive && !VideoScene)) VideoButton("Video off",false,"Enable Auto video to check Wikidata");
             else if(videoCache.TryGetValue(track.Key,out videoId)) ShowVideo(videoId);
             else { needVideo=true; VideoButton("Finding video…",false,"Checking Wikidata"); }
             if(testing || (!needWords && !needVideo)) return;
@@ -137,6 +137,16 @@ namespace Rimlight
 
         void VideoButton(string label,bool enabled,string tip)
         {
+            if(VideoScene)
+            {
+                Control("OpenVideo").Content=label;
+                Control("OpenVideo").IsEnabled=enabled;
+                if(videoId==null)
+                    ClipMessage(!s.AutoVideo ? "Enable Auto video in Lyrics to find videos." :
+                        label=="No track" ? "Waiting for the song title and artist" :
+                        enabled ? "No video match available for this song." : "Looking for this song’s music video…");
+                else OpenClip(videoId);
+            }
             Btn("Watch").Content=label;
             Btn("Watch").IsEnabled=enabled;
             Btn("Watch").ToolTip=tip;

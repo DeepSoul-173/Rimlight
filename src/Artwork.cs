@@ -13,7 +13,7 @@ namespace Rimlight
             double d = distance/width;
             return 1/(1+d*d);
         }
-        internal static ImageBrush Make(Palette pair)
+        internal static ImageBrush Make(Palette pair,Color[] stops)
         {
             const int w=832, h=376;
             var buf = new byte[w*h*4];
@@ -24,8 +24,8 @@ namespace Rimlight
                 double mid = 175 - 42*Math.Cos(u*7.4-1) + 16*Math.Sin(u*14);
                 double other = 159 + 51*Math.Sin(u*7-1.7) - 34*Math.Sin(u*12.4);
                 double gap = 48*Math.Sin(u*9.4+.6) + 22*Math.Cos(u*4+2);
-                Color c = Palette.Mix(pair.A,pair.B,.5-.5*Math.Cos(u*3.8-.35));
-                Color d = Palette.Mix(pair.B,pair.A,u);
+                Color c = stops!=null ? Spectrum.At(stops,u*5/6) : Palette.Mix(pair.A,pair.B,.5-.5*Math.Cos(u*3.8-.35));
+                Color d = stops!=null ? Spectrum.At(stops,.5+u*5/6) : Palette.Mix(pair.B,pair.A,u);
                 for (int y=0; y<h; y++)
                 {
                     double v = (double)y/h;
@@ -53,6 +53,11 @@ namespace Rimlight
                 dc.DrawImage(BitmapSource.Create(w,h,96,96,PixelFormats.Bgra32,null,buf,w*4),new Rect(0,0,w,h));
                 var gradient = new LinearGradientBrush(pair.A,pair.B,0);
                 gradient.GradientStops.Insert(1,new GradientStop(Palette.Mix(pair.A,pair.B,.5),.5));
+                if(stops!=null)
+                {
+                    gradient.GradientStops.Clear();
+                    for(int i=0;i<stops.Length;i++) gradient.GradientStops.Add(new GradientStop(stops[i],i/5.0));
+                }
                 for (int n=0; n<54; n++)
                 {
                     var path = new StreamGeometry();

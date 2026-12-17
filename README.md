@@ -12,8 +12,8 @@ Right-click the existing tray icon and choose **Quit** before opening the new ex
 
 ## Quick start
 
-1. On 64-bit Windows 10 (1809 or newer) or Windows 11 with .NET Framework 4.8, open **bin\Rimlight.exe**. If you have the ZIP, extract it first. The executable can run by itself.
-2. Choose **Test glow** for a silent six-second preview. The test temporarily overrides the power switch and playback condition. It respects brightness and edge choices.
+1. On 64-bit Windows 10 (1809 or newer) or Windows 11 with .NET Framework 4.8, open **bin\Rimlight.exe**. If you have the ZIP, extract it first. Keep the DLLs in the same folder as the executable. Auto video uses the free [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+2. Choose **Test glow** for a silent six-second preview. Turn edge lighting on first. The test temporarily overrides the playback condition. It respects brightness and edge choices.
 3. Play audio on the default Windows output and choose **Music sync**. Choose **Drift** for continuous movement or **Static** for steady light.
 4. Open **Lyrics & video**. Leave it visible and play a song. The panel automatically follows track changes. The two auto switches are independent.
 5. Select **Customize** or the gear icon. Open **Guide** for help inside the app.
@@ -24,6 +24,10 @@ Right-click the existing tray icon and choose **Quit** before opening the new ex
 
 Choose **Screen sync** on the main panel to match the colors along the edges of your monitor. Each of the four sides has 16 zones. A bright orange left edge and blue right edge create separate pools of light. Brightness, spread, rim width, softness and **Customize → Motion → Screen response** tune the effect. Other modes return to the selected color palette.
 
+Open **Effects → Use screen sync**. **Sample reach** measures how far inward Rimlight looks on each side of the sampled picture (8–48%, default 35%). Increase reach to see past black bars. Each zone weighs bright, saturated pixels, groups similar hues and keeps a share of the local average. **Color boost** increases the influence of the leading hue and amplifies color. **Auto intensity** lowers opacity in dim regions. **Auto depth** expands the light around highlights and contracts it around shadows. Set either Auto slider to zero to keep that property fixed. Use **Brightness** and **Spread** on Home for the overall level.
+
+**Beat running light** sends a highlight around the perimeter. It responds to sudden rises in the playback mix, so percussion, speech or other loud sounds may trigger it. Adjust travel speed, trail width and highlight strength under **Effects**. Reverse direction or change beat sensitivity under **Motion**. Try **Test glow** with running light enabled to preview the effect without playing audio.
+
 This is an on-screen effect. No HDMI box, bridge or physical lights are needed. Rimlight samples a small color grid from the selected desktop in memory. It never writes screen samples to disk or sends them online. Screen sync stays active over ordinary full-screen video. Exclusive display modes and protected content can block capture or overlays.
 
 ## Full-screen player
@@ -31,12 +35,13 @@ This is an on-screen effect. No HDMI box, bridge or physical lights are needed. 
 - **Night** centers a clock and two lyric cards. Switch **Layout** to see album art and lyrics side by side.
 - Move the pointer to show controls. **E** switches edge lighting independently of the music visuals. **Space** plays or pauses. **Esc** or **F11** closes the player.
 - Choose **Aurora** for animated ribbons, **Pulse** for audio-reactive bars, **Dark** for a black background or **GIF / video** for a local loop. Videos are muted. Use an animated GIF or a Windows-supported MP4, M4V or WMV file. H.264 MP4 is recommended. The selected file path is saved locally.
+- Press **V** or choose **Auto video** to look up a song-specific YouTube video beside the lyrics. Keep **Auto video** enabled in Lyrics & video. The video starts muted while your song plays and responds to pause, resume and large seeks. Intros, ads and different edits can affect alignment. Select another scene to close the embedded player. The selected scene also applies when the idle timer opens the player.
 - Cycle **Word sync**, **Line sync** and **Clock**. Supported Lyricsfile word timestamps drive real word highlights. Without them, estimated highlights divide each timed line by word length and display *Estimated words*. Use line sync for exact line timing. Untimed lyrics scroll manually.
 - The idle timer uses a playing Windows media session. It skips other full-screen windows on the target monitor. In all-displays mode, the player uses the primary screen. This view is part of the unlocked desktop. Windows lock, screen-off and sleep policies still apply.
 
 ## Constellation
 
-Press **C** in full screen or select **Constellation**. The current lyric word becomes a star and a trail connects the preceding words. With album colors selected, the glow changes to warm gold. Screen sync and custom palettes remain available, as does the **E** switch. Press **C** again to restore the previous player. The clock and track title remain visible when no timed lyrics are available.
+Press **C** in full screen or select **Constellation**. The current lyric word becomes a star and a trail connects the preceding words. In **Effects**, choose Gold, Spectrum, Album or your current Palette. Adjust the trail from one to seven words, star glow and color speed. **Shift with music and words** follows playback time, word position and audio peaks. Turn it off for fixed colors. The edges follow the star colors unless Screen sync is active. **E** still switches lighting independently. Press **C** again to restore the previous player. The clock and track title remain visible when no timed lyrics are available.
 
 ![Constellation layout with synthetic sample lyrics](docs/constellation.png)
 
@@ -46,7 +51,9 @@ When unplugged, Rimlight lowers animation and capture rates. To use this profile
 
 ## Customize
 
-![Rimlight controls](docs/panel.png)
+![Rimlight six-color controls](docs/panel.png) ![Effects settings](docs/effects.png)
+
+Turn on **Six-color lighting** and edit any of the six chips in **Effects**. This changes the panel preview, Music sync, Drift, Static, Aurora and Pulse. The same six colors are available to Constellation under Spectrum. Choosing a two-color preset or single color switches the main lighting back.
 
 | Location | Controls |
 | --- | --- |
@@ -54,6 +61,7 @@ When unplugged, Rimlight lowers animation and capture rates. To use this profile
 | Customize → Edges | Enable any combination of top, right, bottom and left. Set rim width, spread, softness and brightness. Hide during full-screen activity or light up only during playback. |
 | Customize → Colors | Album art, Nebula, Lagoon, Sunset, Orchid, Citrus and Custom. Use color pickers or enter two hex values and choose Apply. Swap, use a single color, rotate the gradient or repeat it up to five times around the screen. |
 | Customize → Motion | Set speed, direction, beat sensitivity, pulse depth and smoothing. Set speed to zero to pulse without movement. |
+| Customize → Effects | Screen sampling and boost, adaptive intensity and depth, beat trail, six editable colors, Constellation themes and local GIF/video tint. Scroll to see all controls. |
 | Customize → Guide | Read the feature guide. Reset defaults restores lighting, display and timing preferences. The online switches keep their current values. |
 | Display menu | Choose the primary display, a specific monitor or all displays. A missing monitor falls back to primary. Widths scale with display DPI. |
 | Lyrics & video | Follow synced lines, open a video, or load a local UTF-8 .lrc file with timestamps such as `[00:12.50]First line`. A positive offset displays lyrics earlier. Seek ±15 seconds when supported. |
@@ -64,11 +72,11 @@ Edits to Album art go into Custom so future tracks can keep supplying their own 
 
 **Auto lyrics** searches [LRCLIB](https://lrclib.net/docs) by title and artist. The [server source](https://github.com/tranxuanthang/lrclib) uses the MIT license. Anonymous requests are free and rate limited. No key is needed. The app compares artist, title and available duration locally. It favors timestamped versions, follows the Windows playback timeline and highlights the current line. Pausing, resuming or seeking updates the highlight as soon as the media player reports its new timeline. Untimed lyrics and tracks without usable playback timing are shown as scrollable text. **Open LRC** replaces the automatic result for this track. **Retry** refreshes enabled lookups.
 
-**Auto video** searches [Wikidata](https://www.wikidata.org/wiki/Property:P6718) by song and performer, including artist aliases. It looks for explicitly linked music videos with YouTube IDs. Community data cannot guarantee official uploader status, availability in your region or coverage for every song. **Watch video** opens the matched video in your default browser from the beginning. **Search YouTube** is a manual fallback when a direct match is missing or unavailable. Playback is on YouTube and is separate from the Windows audio player. Pause your song first to avoid overlapping audio. Rimlight does not download or embed video.
+**Auto video** searches [Wikidata](https://www.wikidata.org/wiki/Property:P6718) by song and performer, including artist aliases. It looks for explicitly linked music videos with YouTube IDs. Community data cannot guarantee official uploader status, availability in your region or coverage for every song. **Watch video** opens the matched video in your default browser from the beginning. **Search YouTube** is a manual fallback when a direct match is missing or unavailable. When using the external browser, pause your song first to avoid overlapping audio. The separate full-screen **Auto video** scene uses the [YouTube embedded player](https://developers.google.com/youtube/iframe_api_reference). When the music video is unavailable or embedding is blocked, use the browser button. Automatic selection never substitutes unrelated videos or local GIFs. Rimlight does not save video files.
 
 ## Privacy and compatibility
 
-The online switches default to on. Lookups run when **Lyrics & video** is visible. The full-screen player, including automatic idle playback, also requests lyrics unless the clock style or offline mode is active. The current Windows media session can include browser videos. LRCLIB and Wikidata receive the title and artist for enabled lookups. Each service also sees normal network information such as the client IP address. Disable both switches for local use. Current matches are cached in memory. Opening a video or search connects your browser to YouTube. No personal contact is included in requests. The app identifies itself using this GitHub project URL. If you publish a fork, update the User-Agent in Online.cs with your project homepage or contact per [LRCLIB's client requirements](https://lrclib.net/docs).
+The online switches default to on. Lookups run when **Lyrics & video** is visible. The full-screen player, including automatic idle playback, also requests lyrics unless the clock style or offline mode is active. The current Windows media session can include browser videos. LRCLIB and Wikidata receive the title and artist for enabled lookups. Each service also sees normal network information such as the client IP address. Disable both switches for local use. Current matches are cached in memory. Opening a video or search connects your browser to YouTube. Choosing the full-screen Auto video scene also enables video lookup in full screen, including on idle. A match loads YouTube in a WebView2 profile under `%LOCALAPPDATA%\Rimlight\Video`. This external service can store browser data there. See [YouTube Terms](https://www.youtube.com/t/terms) and [Google Privacy Policy](https://policies.google.com/privacy). Switch scenes to end embedded playback. No personal contact is included in requests. The app identifies itself using this GitHub project URL. If you publish a fork, update the User-Agent in Online.cs with your project homepage or contact per [LRCLIB's client requirements](https://lrclib.net/docs).
 
 Rimlight requires no account, payment or microphone. It does not record audio files. It analyzes the Windows default playback mix in memory, including browser sounds, notifications and games. Settings are stored in `%LOCALAPPDATA%\Rimlight\settings.json`. No startup task is installed. To remove the app, quit it and delete its files. You can also remove the settings folder to erase preferences.
 
@@ -83,9 +91,9 @@ build.cmd
 check.cmd
 ```
 
-The build uses Windows' .NET Framework C# compiler, WPF, Windows Forms, Windows metadata and the included icon. No NuGet restore or paid developer tools are required. The optional icon generator is in `assets/make-icon.ps1`. The portable executable is unsigned.
+The build uses Windows' .NET Framework C# compiler, WPF, Windows Forms, Windows metadata and the included icon. The included webview.ps1 downloads a SHA-256 pinned Microsoft.Web.WebView2 package from NuGet on first build. The ZIP includes its x64 loader, managed bindings, license and notices. Rimlight source is MIT licensed. WebView2 and YouTube have separate terms. No paid developer tools or API keys are required. The optional icon generator is in `assets/make-icon.ps1`. The portable executable is unsigned.
 
-The check command creates panel screenshots and a log under `test-output`. It tests synthetic tone response, lyric parsing, palette extraction, settings behavior, motion modes and all 15 edge combinations. It also opens the default audio output and Windows media session API. Run it in a regular desktop session. Exit code 2 indicates that a Windows integration was unavailable. The checks do not issue playback commands or send current track data. For an additional video test, run `bin\Rimlight.exe --check --test-video "path-to-local.mp4"` from a writable folder with a short clip under three seconds. It must finish two silent loops within nine seconds. To test the live services separately, run `bin\Rimlight.exe --check-online` from the project folder. This requests a fixed public sample song, checks timed lines and the expected music video ID and writes check.log in the current folder.
+The check command creates panel screenshots and a log under `test-output`. It tests synthetic tone response, lyric parsing, palette extraction, settings behavior, motion modes and all 15 edge combinations. It also opens the default audio output and Windows media session API. Run it in a regular desktop session. Exit code 2 indicates that a Windows integration was unavailable. The checks do not issue playback commands or send current track data. For an additional video test, run `bin\Rimlight.exe --check --test-video "path-to-local.mp4"` from a writable folder with a short clip under three seconds. It must finish two silent loops within nine seconds. To test the live services separately, run `bin\Rimlight.exe --check-online` from the project folder. This requests a fixed public sample song, checks timed lines and the expected music video ID and writes check.log in the current folder. Add `--check-embed` to initialize the muted embedded player without autoplay and verify its disposal.
 
 ## Source map
 
@@ -99,4 +107,5 @@ The check command creates panel screenshots and a log under `test-output`. It te
 - **Settings.cs** handles preferences and local lyric timestamps.
 - **Stage.cs**, **Stage.xaml** and **Visuals.cs** handle the idle timer, layouts and backgrounds.
 - **ScreenColors.cs**, **Words.cs** and **Power.cs** handle screen sampling, word timing and display power events.
+- **Clip.cs** and **Embed.html** host the optional YouTube player. **Effects.cs** handles multicolor interpolation and the beat runner.
 - **Checks.cs** runs the checks and renders sample screens.
