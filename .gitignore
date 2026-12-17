@@ -3,3 +3,4 @@ bin/
 *.log
 test-output/
 release/
+output/playwright/
