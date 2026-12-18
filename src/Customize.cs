@@ -120,6 +120,7 @@ namespace Rimlight
         void ResetAll()
         {
             bool lyricsEnabled=s.AutoLyrics, videoEnabled=s.AutoVideo;
+            ClearSource();
             s=new Settings { AutoLyrics=lyricsEnabled, AutoVideo=videoEnabled }; lastIndex=-1;
             phase=0; testUntil=0; pulse=0;
             UpdateDisplay();

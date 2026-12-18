@@ -14,6 +14,7 @@ namespace Rimlight
         public double Offset;
         public int Edges=15, Rim=1, Softness=55, Speed=45, Reaction=68, Smoothing=35, Angle=0, Repeats=1;
         public bool Reverse, Eco, Classic, Stars;
+        public int CaptureMode;
         public int Response=67, Reach=35, Vibrance=65, AutoPower=88, AutoDepth=75;
         public bool Runner, Multi, ShiftStars=true;
         public int RunSpeed=55, TrailWidth=18, RunGain=80, TrailCount=7, StarSpeed=45, Halo=72, StarTheme=1;
@@ -38,6 +39,7 @@ namespace Rimlight
                 for(int i=0;i<7;i++)
                     if(!Regex.IsMatch(v.Pairs[i]??"","^#[0-9a-fA-F]{6}#[0-9a-fA-F]{6}$")) v.Pairs[i]=null;
                 if(v.IdleMinutes<0 || v.IdleMinutes>30) v.IdleMinutes=3;
+                if(v.CaptureMode<0 || v.CaptureMode>3) v.CaptureMode=0;
                 if(v.Scene<0 || v.Scene>4) v.Scene=0;
                 if(v.Spectrum==null || v.Spectrum.Length!=6 || Array.Exists(v.Spectrum,c=>!Regex.IsMatch(c??"","^#[0-9a-fA-F]{6}$")))
                     v.Spectrum=DefaultSpectrum();

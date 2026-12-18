@@ -37,6 +37,7 @@ namespace Rimlight
                     displayOff=off;
                     if(off)
                     {
+                        if(picker!=null) picker.Close();
                         CancelSearch();
                         if(stage!=null) stage.Close();
                     }

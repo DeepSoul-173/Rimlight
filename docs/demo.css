@@ -128,4 +128,13 @@ footer svg{width:15px}
   #stage:not(:fullscreen):not(.expanded){position:sticky;top:0;z-index:2;min-height:325px;height:min(46dvh,445px);box-shadow:0 0 0 7px var(--bg)}
   html{scroll-padding-top:min(49dvh,462px)}
 }
+#sources{padding:12px;border:1px solid #46405e;background:#201e2d;border-radius:12px;margin:-8px 0 17px}
+#capture,#liveButtons button{font-size:14px;background:#453967;padding:9px 10px;width:100%}
+#liveButtons{display:flex;gap:8px}
+#sourceNote{margin:10px 0 0;font-size:13px;color:#cec9db}
+#stage.live .clock,#stage.live #center,#stage.live #layout,#stage.live .player{display:none}
+#stage.live .corners{z-index:3}
+#stage.live .corners #stopCapture{background:#46182edb;color:white}
+#selectCrop{position:absolute;inset:0;cursor:crosshair;touch-action:none;z-index:2;overflow:hidden}
+#selectCrop div{position:absolute;outline:2px solid #93eaff;box-shadow:0 0 0 200vmax #0b0a154d;pointer-events:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

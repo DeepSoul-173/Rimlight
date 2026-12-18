@@ -58,7 +58,7 @@ namespace Rimlight
 
         void CheckIdle(double now)
         {
-            if(Sleeping || quitting || testing || s.IdleMinutes==0 || mediaDialog || now<checkIdle) return;
+            if(Sleeping || quitting || testing || (stage==null && s.On && s.Mode==3 && s.CaptureMode!=0) || s.IdleMinutes==0 || mediaDialog || now<checkIdle) return;
             checkIdle=now+2;
             if(stage!=null)
             {

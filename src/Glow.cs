@@ -241,7 +241,7 @@ namespace Rimlight
         }
 
         bool obscured;
-        internal void Draw(Palette p, double phase, double strength, double screenTime=-1,bool saving=false,Runner runner=null,System.Windows.Media.Color[] stops=null)
+        internal void Draw(Palette p, double phase, double strength, double screenTime=-1,bool saving=false,Runner runner=null,System.Windows.Media.Color[] stops=null,ScreenColors input=null,bool refreshed=false)
         {
             if (obscured || strength < .002)
             {
@@ -251,7 +251,11 @@ namespace Rimlight
             }
             bool moving=runner!=null && runner.Active;
             bool animate=moving || wasMoving;
-            if(screenTime>=0)
+            if(input!=null)
+            {
+                if(shown && !refreshed && !animate && power==strength) return;
+            }
+            else if(screenTime>=0)
             {
                 if(sampler==null) sampler=new ScreenColors(bounds,sampleDepth);
                 if(!shown || screenTime>=sampleAt)
@@ -265,7 +269,11 @@ namespace Rimlight
                     if(stable && power==strength && !animate) return;
                 }
                 else if(!animate && power==strength) return;
-                if(SampleFailed) strength=0;
+                if(SampleFailed)
+                {
+                    if(shown) foreach(var s in strips) s.Hide();
+                    shown=false; return;
+                }
             }
             else if(sampler!=null)
             {
@@ -273,7 +281,7 @@ namespace Rimlight
             }
             else if (shown && !animate && lastStops==stops && (Math.Abs(phase-angle)<(saving ? .038 : .023) || (stops==null && p.A==p.B))
                 && Math.Abs(strength-power)<.006 && p.A==last.A && p.B==last.B) return;
-            foreach (var s in strips) s.Paint(p,phase,strength,sampler,runner,stops);
+            foreach (var s in strips) s.Paint(p,phase,strength,input ?? sampler,runner,stops);
             wasMoving=moving; lastStops=stops;
             angle=phase; power=strength; last=p; shown=true;
         }

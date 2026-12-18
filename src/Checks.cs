@@ -245,9 +245,82 @@ namespace Rimlight
             return 0;
         }
 
+        static ScreenColors WaitForColors(CaptureSource source,Settings options,Func<ScreenColors,bool> condition)
+        {
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            while(timer.ElapsedMilliseconds<3500)
+            {
+                System.Windows.Forms.Application.DoEvents();
+                var colors=source.Read(options,false,timer.Elapsed.TotalSeconds);
+                if(colors!=null && condition(colors)) return colors;
+                Thread.Sleep(45);
+            }
+            throw new Exception("Capture timeout / "+source.Status);
+        }
+
+        static void CheckWindowSource()
+        {
+            var options=new Settings { Mode=3,Response=100 };
+            var region=SourcePicker.Between(new System.Drawing.Point(-100,300),new System.Drawing.Point(-500,100));
+            var relative=CaptureSource.Relative(new System.Drawing.Rectangle(-700,0,800,400),region);
+            Require(WindowFrames.Project(relative,1600,800)==new System.Drawing.Rectangle(400,200,800,400),
+                "Reverse drag and proportional crop across negative monitor coordinates");
+            bool rejected=false;
+            try { CaptureSource.Relative(region,new System.Drawing.Rectangle(-120,120,100,100)); }
+            catch(InvalidOperationException) { rejected=true; }
+            Require(rejected,"Reject a crop extending beyond one window");
+            using(var player=new Form { FormBorderStyle=FormBorderStyle.None, ShowInTaskbar=false,
+                StartPosition=FormStartPosition.Manual, Bounds=new System.Drawing.Rectangle(160,160,320,180),
+                BackColor=System.Drawing.Color.Lime, TopMost=true })
+            using(var cover=new Form { FormBorderStyle=FormBorderStyle.None, ShowInTaskbar=false,
+                StartPosition=FormStartPosition.Manual, Bounds=player.Bounds, BackColor=System.Drawing.Color.Magenta, TopMost=true })
+            {
+                bool swap=false;
+                player.Paint+=(o,e)=>{
+                    int w=player.ClientSize.Width,h=player.ClientSize.Height;
+                    e.Graphics.FillRectangle(swap ? System.Drawing.Brushes.Blue : System.Drawing.Brushes.Red,w/4,h/4,w/4,h/2);
+                    e.Graphics.FillRectangle(swap ? System.Drawing.Brushes.Red : System.Drawing.Brushes.Blue,w/2,h/4,w/4,h/2);
+                };
+                player.Show(); player.Refresh();
+                System.Windows.Forms.Application.DoEvents();
+                var video=new System.Drawing.Rectangle(240,205,160,90);
+                var crop=CaptureSource.Relative(CaptureSource.FrameRect(player.Handle),video);
+                Func<ScreenColors,bool> redBlue=c=>c.At(3,.5).R>235 && c.At(3,.5).G<20 && c.At(3,.5).B<20 &&
+                    c.At(1,.5).B>235 && c.At(1,.5).G<20 && c.At(1,.5).R<20;
+                using(var area=new CaptureSource(video))
+                {
+                    WaitForColors(area,options,redBlue);
+                    Require(true,"Fixed area samples only the selected desktop region");
+                }
+                using(var whole=new CaptureSource(player.Handle,SourceKind.Window,new System.Drawing.RectangleF(0,0,1,1)))
+                {
+                    WaitForColors(whole,options,c=>c.At(3,.5).G>230 && c.At(1,.5).G>230);
+                    Require(true,"Whole window includes player surroundings");
+                }
+                using(var source=new CaptureSource(player.Handle,SourceKind.Video,crop))
+                {
+                    cover.Show();cover.Refresh();
+                    WaitForColors(source,options,redBlue);
+                    Require(true,"Window crop excludes the green border and a covering window");
+                    swap=true; player.Bounds=new System.Drawing.Rectangle(230,175,400,216);player.Refresh();
+                    WaitForColors(source,options,c=>c.At(3,.5).B>235 && c.At(1,.5).R>235);
+                    Require(true,"Crop follows a moved, resized window and changing video colors");
+                    player.WindowState=FormWindowState.Minimized;
+                    System.Windows.Forms.Application.DoEvents();
+                    Require(source.Read(options,false,0)==null,"Minimized player does not sample the desktop");
+                    player.WindowState=FormWindowState.Normal; swap=false;player.Refresh();
+                    WaitForColors(source,options,redBlue);
+                    Require(true,"Resume the original window after restore");
+                    player.Close();
+                    Require(source.Read(options,false,0)==null,"Closed source cannot fall back to desktop colors");
+                }
+            }
+        }
+
         int RunChecks()
         {
             File.WriteAllText("check.log","");
+            CheckWindowSource();
             CheckMeter();
             var test=new Lyrics(new[]{"[01:04.02]Last","[00:02.5][00:04.239]First"});
             Require(test.Find(2)==-1 && test.Find(2.5)==0 && test.At(test.Find(65))=="Last" && test.Find(4.24)==1,"Timed lyric parsing");
@@ -266,6 +339,13 @@ namespace Rimlight
             Get<System.Windows.Controls.Slider>("Reach").Value=47;
             Btn("StartSync").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             Require(s.Mode==3 && s.On && s.Reach==47,"Screen sync shortcut and sampling controls");
+            Page("Main"); Snapshot("capture");
+            Require(Get<FrameworkElement>("Sources").Visibility==Visibility.Visible &&
+                Get<FrameworkElement>("Swatches").Visibility==Visibility.Collapsed,"Expose source selection under Screen sync");
+            s.CaptureMode=(int)SourceKind.Video; RefreshSources();
+            Require(Text("PaletteName").Text=="Select again","Require explicit source selection on restart");
+            Btn("SourceDisplay").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Require(s.CaptureMode==0 && capture==null,"Switch back to whole display");
             var testRunner=new Runner();
             s.Runner=true;
             testRunner.Update(s,.05,.05,0,true);

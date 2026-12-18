@@ -23,8 +23,10 @@
       <canvas id="edge" aria-hidden="true"></canvas>
       <div class="corners">
         <button id="layout" title="Switch between Night and Album"><i data-icon="moon"></i>Night</button>
+        <button id="stopCapture" hidden>Stop capture</button>
         <button id="expand" aria-label="Full screen" title="Full screen"><i data-icon="expand"></i></button>
       </div>
+      <div id="selectCrop" hidden><div></div></div>
       <div class="clock"><div id="date"></div><time></time></div>
       <div id="center">
         <img src="album.svg" id="cover" alt="">
@@ -66,6 +68,11 @@
         <button data-mode="Static"><i data-icon="sun"></i>Static</button>
         <button data-mode="Screen sync"><i data-icon="monitor"></i>Screen sync</button>
       </div>
+      <div id="sources" hidden>
+        <button id="capture">Choose tab or window</button>
+        <div id="liveButtons" hidden><button id="crop">Crop video</button><button id="uncrop">Full source</button></div>
+        <p id="sourceNote" role="status">Choose a YouTube tab or a VLC window. Video stays in your browser. Audio is excluded.</p>
+      </div>
       <div class="row">Color palette<span id="paletteName"></span></div>
       <div id="palettes" role="group" aria-label="Color palette"></div>
       <div class="colors" id="editColors" hidden></div>
@@ -96,7 +103,7 @@
   </aside>
 </main>
 <footer>
-  <span>Browser preview · Uses a sample track and the picture inside this player.</span>
+  <span>Browser preview · The glow stays inside this player. Use Rimlight for Windows for monitor edges.</span>
   <a href="https://github.com/DeepSoul-173/Rimlight">View source <i data-icon="arrow"></i></a>
 </footer>
 <noscript>Enable JavaScript to try the Rimlight controls.</noscript>

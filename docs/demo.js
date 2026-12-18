@@ -147,13 +147,113 @@ for(const name in palettes){
   $("#palettes").append(b);
 }
 editColors("#six","Spectrum");
+// Browser permission is requested only by the Choose button. Never send pixels or audio.
+let live=null,region=null,view=null,anchor=null;
+const note=$("#sourceNote").textContent;
+function requestUI(){
+  $("#sources").hidden=mode!=="Screen sync";
+  $("#capture").hidden=!!live;
+  $("#liveButtons").hidden=$("#stopCapture").hidden=!live;
+  stage.classList.toggle("live",!!live);
+  if(!live){
+    $("#capture").disabled=!navigator.mediaDevices?.getDisplayMedia;
+    text("#sourceNote",$("#capture").disabled?"Tab capture is unavailable here. Try a desktop browser or the Windows app.":note);
+  }
+}
+function resetCrop(){
+  region=null;anchor=null;
+  $("#selectCrop").hidden=true;
+  $("#crop").textContent="Crop video";
+  text("#sourceNote","Drag a crop to exclude page controls. Stop capture to return to the demo.");
+}
+function stopCapture(){
+  if(!live)return;
+  const {video,stream,resume}=live;
+  live=null;
+  stream.getTracks().forEach(track=>track.stop());
+  video.pause();video.srcObject=null;
+  resetCrop();
+  requestUI();
+  playing=resume;syncPlayback();render();
+}
+$("#stopCapture").onclick=stopCapture;
+window.addEventListener("pagehide",stopCapture);
+$("#capture").onclick=async()=>{
+  let stream;
+  $("#capture").disabled=true;
+  try{
+    stream=await navigator.mediaDevices.getDisplayMedia({
+      video:{frameRate:{ideal:20,max:30},width:{ideal:1280}},audio:false,selfBrowserSurface:"exclude"
+    });
+    const video=document.createElement("video");
+    video.muted=true;video.playsInline=true;video.srcObject=stream;
+    const track=stream.getVideoTracks()[0];
+    live={stream,video,resume:playing};
+    track.onended=()=>{if(live?.stream===stream)stopCapture();};
+    if(track.readyState==="ended"||mode!=="Screen sync"){stopCapture();return;}
+    playing=false;syncPlayback();resetCrop();requestUI();
+    $("#on").checked=true;
+    await video.play();
+  }catch(error){
+    if(stream){stream.getTracks().forEach(t=>t.stop());if(live?.stream===stream)stopCapture();}
+    text("#sourceNote",error.name==="NotAllowedError"?"Capture cancelled or denied. Choose a source to retry.":"Unable to load this source. Try a visible, unprotected window.");
+  }finally{$("#capture").disabled=false;}
+};
+const cropBox=$("#selectCrop");
+$("#uncrop").onclick=resetCrop;
+$("#crop").onclick=()=>{
+  const start=cropBox.hidden;
+  resetCrop();
+  if(start){
+    cropBox.hidden=false;
+    cropBox.firstElementChild.style.cssText="";
+    $("#crop").textContent="Cancel crop";
+    text("#sourceNote","Drag across the video in the preview. Esc cancels.");
+    stage.scrollIntoView({block:"nearest"});
+  }
+};
+function pointer(e){
+  const box=cropBox.getBoundingClientRect();
+  return [clamp((e.clientX-box.left-view.x)/view.w),clamp((e.clientY-box.top-view.y)/view.h)];
+}
+function drag(e){
+  const [x,y]=pointer(e);
+  const r={x:Math.min(x,anchor[0]),y:Math.min(y,anchor[1]),w:Math.abs(x-anchor[0]),h:Math.abs(y-anchor[1])};
+  Object.assign(cropBox.firstElementChild.style,{left:view.x+r.x*view.w+"px",top:view.y+r.y*view.h+"px",width:r.w*view.w+"px",height:r.h*view.h+"px"});
+  return r;
+}
+cropBox.onpointerdown=e=>{
+  if(!view||!live)return;
+  anchor=pointer(e);cropBox.setPointerCapture(e.pointerId);drag(e);
+};
+cropBox.onpointermove=e=>{if(anchor)drag(e);};
+cropBox.onpointercancel=resetCrop;
+cropBox.onpointerup=e=>{
+  if(!anchor)return;
+  const r=drag(e);
+  resetCrop();
+  if(r.w*view.w>18&&r.h*view.h>18)region=r;
+};
+function drawLive(){
+  const video=live.video;
+  if(video.readyState<2 || !video.videoWidth){view=null;return;}
+  const r=region||{x:0,y:0,w:1,h:1};
+  const sw=r.w*video.videoWidth,sh=r.h*video.videoHeight;
+  const scale=Math.min(w/sw,h/sh);
+  const rect={x:(w-sw*scale)/2,y:(h-sh*scale)/2,w:sw*scale,h:sh*scale};
+  view=rect;
+  ctx.drawImage(video,r.x*video.videoWidth,r.y*video.videoHeight,sw,sh,rect.x,rect.y,rect.w,rect.h);
+}
 function setMode(name){
+  if(name!=="Screen sync")stopCapture();
   mode=name;
+  requestUI();
   $("#on").checked=true;
   pressed(all("[data-mode]"),b=>b.dataset.mode===mode);
   render();
 }
 function setScene(name){
+  stopCapture();
   if(scene==="Local" && name!=="Local") clearMedia();
   scene=name;
   pressed(all("[data-scene]"),b=>b.dataset.scene===scene);
@@ -215,6 +315,10 @@ $("#expand").onclick=async()=>{
 document.addEventListener("fullscreenchange",expandIcon);
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape"){stage.classList.remove("expanded");expandIcon();}
+  if(live){
+    if(e.key==="Escape"&&!cropBox.hidden)resetCrop();
+    return;
+  }
   if(e.target.matches("button,input,a"))return;
   if(e.key===" "){e.preventDefault();$("#play").click();}
   if(e.key.toLowerCase()==="e") $("#on").click();
@@ -298,6 +402,7 @@ function pool(x,y,r,color,alpha){
 function backdrop(colors,beat){
   ctx.globalCompositeOperation="source-over";
   ctx.clearRect(0,0,w,h);
+  if(live){drawLive();return;}
   if(scene==="Local"){
     ctx.fillStyle="rgba(5,6,16,"+v.shade/100+")";ctx.fillRect(0,0,w,h);return;
   }
@@ -382,6 +487,10 @@ grid.width=96;grid.height=60;
 const tiny=grid.getContext("2d",{willReadFrequently:true});
 function picture(){
   tiny.clearRect(0,0,96,60);
+  if(live){
+    if(view)tiny.drawImage(canvas,view.x*canvas.width/w,view.y*canvas.height/h,view.w*canvas.width/w,view.h*canvas.height/h,0,0,96,60);
+    return tiny.getImageData(0,0,96,60).data;
+  }
   if(media){
     const width=media.videoWidth||media.naturalWidth,height=media.videoHeight||media.naturalHeight;
     if(width&&height){
@@ -468,6 +577,11 @@ function render(){
   let colors=palettes[palette];
   if(stars)colors=theme==="Gold"?["#fff2b9","#df9652"]:theme==="Album art"?palettes["Album art"]:theme==="Spectrum"?palettes.Spectrum:colors;
   backdrop(colors,beat);
+  if(live){
+    light(colors,Math.exp(-(performance.now()%500)*.006));
+    text("#info","Screen sync follows your selection. Capture stays local to this browser.");
+    return;
+  }
   if(stars)constellation(colors,beat);
   light(colors,beat);
   const i=Math.floor(time/4),words=lines[i].split(" "),active=Math.floor(time%4/4*words.length);
@@ -505,7 +619,9 @@ function resize(){
   render();
 }
 function frame(now){
-  if(playing&&!document.hidden&&now-last>=1000/31){
+  if(live&&!document.hidden&&now-last>=48){
+    last=now;render();
+  }else if(playing&&!document.hidden&&now-last>=1000/31){
     const dt=(now-last)/1000;last=now;
     time=(time+dt)%32;
     const dir=$("#reverse").checked?-1:1;

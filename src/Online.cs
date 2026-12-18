@@ -67,7 +67,7 @@ namespace Rimlight
                 BaseAddress=new Uri(root),Timeout=TimeSpan.FromSeconds(14),MaxResponseContentBufferSize=3000000
             };
             // Identify the client using the public project page.
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("Rimlight/1.3 (https://github.com/DeepSoul-173/Rimlight)");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Rimlight/1.4 (https://github.com/DeepSoul-173/Rimlight)");
         }
         internal async Task<string> Get(string path,CancellationToken token)
         {

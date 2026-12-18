@@ -6,7 +6,7 @@ Rimlight adds a soft, click-through glow along your screen edges. It can follow 
 
 [![Try the interactive Rimlight demo. Switch scenes, change colors and adjust the glow.](docs/preview.png)](https://deepsoul-173.github.io/Rimlight/)
 
-**[Try Rimlight in your browser](https://deepsoul-173.github.io/Rimlight/)** · No installation required. Play the sample track, switch between Aurora, Pulse and Constellation, or try your own GIF or video. Sound starts muted. Screen sync uses the preview itself, and local files stay on your device.
+**[Try Rimlight in your browser](https://deepsoul-173.github.io/Rimlight/)** · No installation required. Play the sample track, switch between Aurora, Pulse and Constellation, or try your own GIF or video. Sound starts muted. The demo draws the glow inside the browser. Select **Screen sync → Choose tab or window** in a supported desktop browser to share a YouTube tab or another video window with the preview. Select **Crop video** and drag across the preview to isolate the picture. **Stop capture** releases the stream. The demo requests video only. Files and frames stay on your device.
 
 ## Updating from a previous version
 
@@ -24,13 +24,28 @@ Right-click the existing tray icon and choose **Quit** before opening the new ex
 
 ## Screen sync
 
-Choose **Screen sync** on the main panel to match the colors along the edges of your monitor. Each of the four sides has 16 zones. A bright orange left edge and blue right edge create separate pools of light. Brightness, spread, rim width, softness and **Customize → Motion → Screen response** tune the effect. Other modes return to the selected color palette.
+Choose **Screen sync** on the Windows app's main panel, then choose a **Capture source**. The monitor menu at the bottom still controls where the light appears.
+
+![Screen sync capture source controls on Windows](docs/capture.png)
+
+| Source | How to use it |
+| --- | --- |
+| **Video crop** | For YouTube, streaming sites, VLC or any windowed player, drag around the video itself. Exclude the title bar, controls and recommendations. Rimlight tracks that fraction of the window as it moves or resizes. |
+| **Window** | Click a visible player window to follow its whole picture, including any menus or borders. Overlapping apps are excluded. |
+| **Area** | Drag a fixed rectangle on the desktop. Whatever is visible there drives the glow, including overlapping apps. The panel hides after selection. Reopen it from the tray. |
+| **Display** | Follow the full picture on each selected monitor. Useful for full-screen video. |
+
+Press **Esc** to cancel picking. Windows may show a capture outline. Window and Video crop use [Windows Graphics Capture](https://learn.microsoft.com/en-us/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow) on Windows 10 version 1903 or later. A browser window follows its active tab. Use a separate browser window to keep the same video in view. If the page scrolls, changes layout or enters full screen, select the crop again.
+
+Minimizing the window pauses its lighting. Restoring resumes the same source. After the window closes or Rimlight restarts, choose a source again. The app remembers the source type only. It does not silently switch to full-display capture. Automatic idle music view is suspended during window, video crop and area sync. Protected video may be blank.
+
+**Tuning the light** Each of the four sides has 16 zones. A bright orange left edge and blue right edge create separate pools of light. Brightness, spread, rim width, softness and **Customize → Motion → Screen response** tune the effect. Other modes return to the selected color palette.
 
 Open **Effects → Use screen sync**. **Sample reach** measures how far inward Rimlight looks on each side of the sampled picture (8–48%, default 35%). Increase reach to see past black bars. Each zone weighs bright, saturated pixels, groups similar hues and keeps a share of the local average. **Color boost** increases the influence of the leading hue and amplifies color. **Auto intensity** lowers opacity in dim regions. **Auto depth** expands the light around highlights and contracts it around shadows. Set either Auto slider to zero to keep that property fixed. Use **Brightness** and **Spread** on Home for the overall level.
 
 **Beat running light** sends a highlight around the perimeter. It responds to sudden rises in the playback mix, so percussion, speech or other loud sounds may trigger it. Adjust travel speed, trail width and highlight strength under **Effects**. Reverse direction or change beat sensitivity under **Motion**. Try **Test glow** with running light enabled to preview the effect without playing audio.
 
-This is an on-screen effect. No HDMI box, bridge or physical lights are needed. Rimlight samples a small color grid from the selected desktop in memory. It never writes screen samples to disk or sends them online. Screen sync stays active over ordinary full-screen video. Exclusive display modes and protected content can block capture or overlays.
+This is an on-screen effect. No HDMI box, bridge or physical lights are needed. Rimlight analyzes a 128 × 80 color grid from the selected source in memory. It never writes screen samples to disk or sends them online. Screen sync stays active over ordinary full-screen video. Exclusive display modes and protected content can block capture or overlays.
 
 ## Full-screen player
 
@@ -97,7 +112,7 @@ check.cmd
 
 The build uses Windows' .NET Framework C# compiler, WPF, Windows Forms, Windows metadata and the included icon. The included webview.ps1 downloads a SHA-256 pinned Microsoft.Web.WebView2 package from NuGet on first build. The ZIP includes its x64 loader, managed bindings, license and notices. Rimlight source is MIT licensed. WebView2 and YouTube have separate terms. No paid developer tools or API keys are required. The optional icon generator is in `assets/make-icon.ps1`. The portable executable is unsigned.
 
-The check command creates panel screenshots and a log under `test-output`. It tests synthetic tone response, lyric parsing, palette extraction, settings behavior, motion modes and all 15 edge combinations. It also opens the default audio output and Windows media session API. Run it in a regular desktop session. Exit code 2 indicates that a Windows integration was unavailable. The checks do not issue playback commands or send current track data. For an additional video test, run `bin\Rimlight.exe --check --test-video "path-to-local.mp4"` from a writable folder with a short clip under three seconds. It must finish two silent loops within nine seconds. To test the live services separately, run `bin\Rimlight.exe --check-online` from the project folder. This requests a fixed public sample song, checks timed lines and the expected music video ID and writes check.log in the current folder. Add `--check-embed` to initialize the muted embedded player without autoplay and verify its disposal.
+The check command briefly displays synthetic test windows to verify crop isolation, resizing, minimizing and restoring. It creates panel screenshots and a log under `test-output`. It tests synthetic tone response, lyric parsing, palette extraction, settings behavior, motion modes and all 15 edge combinations. It also opens the default audio output and Windows media session API. Run it in a regular desktop session. Exit code 2 indicates that a Windows integration was unavailable. The checks do not issue playback commands or send current track data. For an additional video test, run `bin\Rimlight.exe --check --test-video "path-to-local.mp4"` from a writable folder with a short clip under three seconds. It must finish two silent loops within nine seconds. To test the live services separately, run `bin\Rimlight.exe --check-online` from the project folder. This requests a fixed public sample song, checks timed lines and the expected music video ID and writes check.log in the current folder. Add `--check-embed` to initialize the muted embedded player without autoplay and verify its disposal.
 
 ## Source map
 
@@ -110,6 +125,7 @@ The check command creates panel screenshots and a log under `test-output`. It te
 - **Player.cs** coordinates automatic requests, lyric highlighting and video links.
 - **Settings.cs** handles preferences and local lyric timestamps.
 - **Stage.cs**, **Stage.xaml** and **Visuals.cs** handle the idle timer, layouts and backgrounds.
+- **CaptureSource.cs**, **Sources.cs** and **WindowFrames.cs** select the desktop area or window and scale each captured video crop for analysis.
 - **ScreenColors.cs**, **Words.cs** and **Power.cs** handle screen sampling, word timing and display power events.
 - **Clip.cs** and **Embed.html** host the optional YouTube player. **Effects.cs** handles multicolor interpolation and the beat runner.
 - **Checks.cs** runs the checks and renders sample screens.

@@ -142,10 +142,16 @@
       <UniformGrid Rows="1" Height="38" Name="Modes"/>
      </Border>
      <Grid Margin="0,13,0,6">
-      <TextBlock Text="Color palette" Style="{StaticResource Label}"/>
+      <TextBlock Name="PaletteLabel" Text="Color palette" Style="{StaticResource Label}"/>
       <TextBlock Name="PaletteName" Style="{StaticResource Value}"/>
      </Grid>
      <Grid Name="Swatches" Height="46"/>
+     <UniformGrid Name="Sources" Rows="1" Height="42" Margin="-3,2" Visibility="Collapsed">
+      <Button Name="SourceDisplay" Content="Display" Margin="3,0" FontSize="13" Padding="2" ToolTip="Use the entire selected display"/>
+      <Button Name="SourceWindow" Content="Window" Margin="3,0" FontSize="13" Padding="2" ToolTip="Click VLC, a browser or any player to follow its window"/>
+      <Button Name="SourceVideo" Content="Video crop" Margin="3,0" FontSize="13" Padding="2" ToolTip="Drag around a YouTube or player video. The crop follows its window."/>
+      <Button Name="SourceArea" Content="Area" Margin="3,0" FontSize="13" Padding="2" ToolTip="Drag over a fixed part of the visible desktop"/>
+     </UniformGrid>
      <Grid Margin="0,10,0,0">
       <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/><ColumnDefinition Width="61"/></Grid.ColumnDefinitions>
       <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="46"/></Grid.RowDefinitions>
@@ -278,7 +284,7 @@
        <Grid><TextBlock Text="Screen sync" Style="{StaticResource Label}" VerticalAlignment="Center"/>
         <Button Name="StartSync" HorizontalAlignment="Right" Background="#51436E" FontSize="13" Padding="12,6" Content="Use screen sync"/>
        </Grid>
-       <TextBlock Text="Reach samples farther into the picture. Bright, colorful areas can cast a deeper glow. Set either Auto slider to zero to keep it fixed." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="19" Margin="0,6,0,0"/>
+       <TextBlock Text="Choose a capture source on Home. Reach samples farther into the picture. Bright, colorful areas can cast a deeper glow. Set either Auto slider to zero to keep it fixed." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="19" Margin="0,6,0,0"/>
        <Grid Margin="0,10,0,0">
         <TextBlock Text="Sample reach" VerticalAlignment="Center"/>
         <Slider Name="Reach" Margin="136,0,62,0" Minimum="8" Maximum="48" AutomationProperties.Name="Sample reach"/>
@@ -377,7 +383,7 @@
        <TextBlock Text="Start listening" Margin="0,15,0,0" Style="{StaticResource Label}"/>
        <TextBlock Text="Turn on the switch at the top and play audio through your default Windows output. Test glow runs a silent six-second pulse when lighting is on. It uses your current brightness and edge choices." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,6,0,0"/>
        <TextBlock Text="Screen sync" Margin="0,15,0,0" Style="{StaticResource Label}"/>
-       <TextBlock Text="Screen sync maps 64 zones of the current picture to the matching monitor edges. It stays visible over full-screen video. Use Effects for sample reach, color boost, auto intensity, depth and beat trails. Adjust response in Motion. Protected or exclusive video may appear black. No screen data is stored or uploaded." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,6,0,0"/>
+       <TextBlock Text="Screen sync maps 64 zones to the monitor edges. Choose Window and click a player, or choose Video crop and drag around a YouTube or VLC video. The crop follows its window. Area uses a fixed desktop rectangle. Esc cancels. Reselect after reopening Rimlight. It stays visible over full-screen video. Use Effects for sample reach, color boost, auto intensity, depth and beat trails. Adjust response in Motion. Protected or exclusive video may appear black. No screen data is stored or uploaded." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,6,0,0"/>
        <TextBlock Text="Full-screen music" Margin="0,15,0,0" Style="{StaticResource Label}"/>
        <TextBlock Text="Use Full screen or F11. Move the mouse for controls, press E for edges and Esc to leave. Press C for Constellation, a star trail that follows each word. Press V for a matched YouTube video, or choose Aurora, Pulse, Dark or a local loop. Word sync uses word timestamps when available and marks estimates. The idle timer runs only during playback and skips other full-screen apps. Windows lock and sleep still apply." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,6,0,0"/>
        <TextBlock Text="Edge lighting" Margin="0,15,0,0" Style="{StaticResource Label}"/>

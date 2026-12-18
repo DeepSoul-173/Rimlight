@@ -143,6 +143,7 @@ namespace Rimlight
             BindSlider("Offset",s.Offset,v=>s.Offset=v);
             SetupPlayer();
             BuildChoices();
+            SetupSources();
             BuildEditor();
             media.Changed+=RefreshPlayer;
             RefreshPlayer();
@@ -261,7 +262,7 @@ namespace Rimlight
             if(builtMode!=s.Mode) { builtMode=s.Mode; RebuildSoon(); }
             string key=String.Concat(s.Spectrum);
             if(spectrumKey!=key) { spectrumKey=key; spectrum=Array.ConvertAll(s.Spectrum,Palette.Parse); }
-            Text("PaletteName").Text=s.Mode==3 ? "Screen colors • 64 zones" : s.Multi ? "Six colors" : names[s.Palette];
+            RefreshSources();
             Text("EdgeState").Text=s.On ? "Edge light on" : "Edge light off";
             Btn("Test").IsEnabled=s.On;
             if(!s.On) testUntil=0;
@@ -403,12 +404,18 @@ namespace Rimlight
         }
 
         async void PollNow() { await media.Poll(); }
-        void DisplaysChanged(object o,EventArgs e) { Dispatcher.BeginInvoke(new Action(UpdateDisplay)); }
+        void DisplaysChanged(object o,EventArgs e)
+        {
+            Dispatcher.BeginInvoke(new Action(()=>{
+                if(capture!=null && capture.Kind==SourceKind.Area) ClearSource();
+                UpdateDisplay(); RefreshSources();
+            }));
+        }
         void SessionChanged(object o,SessionSwitchEventArgs e)
         {
             Dispatcher.BeginInvoke(new Action(()=>
             {
-                if(e.Reason==SessionSwitchReason.SessionLock) { locked=true; CancelSearch(); if(stage!=null) stage.Close(); }
+                if(e.Reason==SessionSwitchReason.SessionLock) { locked=true; if(picker!=null) picker.Close(); CancelSearch(); Frame(); if(stage!=null) stage.Close(); }
                 if(e.Reason==SessionSwitchReason.SessionUnlock) { locked=false; UpdateDisplay(); RestartSearch(); }
             }));
         }
@@ -436,7 +443,7 @@ namespace Rimlight
             CheckIdle(now);
             bool show=StageActive && !Sleeping;
             bool reactive=show && (s.Stars ? s.ShiftStars : s.Scene<2);
-            bool enabled=s.On && !Sleeping;
+            bool enabled=s.On && !Sleeping && !picking;
             audio.Saver=Saving;
             audio.Enabled=(enabled && (s.Mode==0 || s.OnlyMusic || s.Runner)) || reactive;
             if(audio.Level>.025) loudUntil=now+1.3;
@@ -450,9 +457,11 @@ namespace Rimlight
             double power=s.Intensity/100.0;
             if(s.Mode==0 || demo) power=Math.Min(1,power*(1+s.Reaction/100.0*(1.5*pulse-.70)));
             if(!active) power=0;
+            bool specific=s.Mode==3 && s.CaptureMode!=0;
             if(!enabled && overlays.Count>0) { DropOverlays(); rebuild=true; }
             try
             {
+                if(capture!=null && (!active || !specific || demo || power<.002)) capture.Stop();
                 if(active && rebuild && now>=nextBuild && !failed) CreateOverlays();
                 if(now>=checkAt)
                 {
@@ -461,7 +470,15 @@ namespace Rimlight
                 }
                 bool starEdges=show && s.Stars && stars!=null && s.Mode!=3;
                 var edgePalette=starEdges ? stars.EdgePalette : selected;
-                foreach(var g in overlays) g.Draw(edgePalette,phase+s.Angle*Math.PI/180,power,s.Mode==3 && !demo ? now : -1, Saving,runner,starEdges ? null : MultiStops);
+                ScreenColors input=null;
+                if(specific && !demo)
+                {
+                    if(active && power>=.002 && capture!=null) input=capture.Read(s,Saving,now);
+                    if(input==null) power=0;
+                }
+                foreach(var g in overlays)
+                    g.Draw(edgePalette,phase+s.Angle*Math.PI/180,power,s.Mode==3 && !demo ? now : -1,
+                        Saving,runner,starEdges ? null : MultiStops,input,input!=null && capture.Changed);
             }
             catch(Exception ex)
             {
@@ -476,9 +493,10 @@ namespace Rimlight
                 bool missing=audio.Enabled && !audio.Connected && audio.Error!=null;
                 string status=failed ? "Display unavailable" : demo ? "Test pulse" : !enabled ? "Lighting off" :
                     missing ? "Waiting for audio device" : !active ? "Waiting for playback" :
+                    specific ? (capture==null ? "Pick a source" : capture.Status ?? "Waiting for video") :
                     s.Mode==3 ? (overlays.Any(g=>g.SampleFailed) ? "Screen unavailable" : "Screen sync") :
                     s.Mode==0 ? (now<loudUntil ? "Audio active" : "Listening") : s.Mode==1 ? "Drifting" : "Static";
-                SetStatus(status,active && !missing && !failed);
+                SetStatus(status,active && !missing && !failed && power>0);
                 string caption=demo ? "Stop test" : "Test glow";
                 if((string)Btn("Test").Content!=caption) Btn("Test").Content=caption;
                 double light=enabled ? .87+.13*pulse : .55;
@@ -487,6 +505,7 @@ namespace Rimlight
             }
             int delay=Sleeping ? 1250 : !active ? 360 : s.Runner && (runner.Active || now<loudUntil || demo) ? (Saving ? 80 : 33) : s.Runner && !demo && s.Mode==2 ? 90 : s.Mode==3 && !demo ? (Saving ? 100 : 50) :
                 s.Mode==2 && !demo ? 360 : Saving ? 80 : (s.Mode==0 && now>loudUntil && !demo ? 120 : 40);
+            if(specific && !demo && (capture==null || power<.002) && !Sleeping) delay=180;
             if(!Sleeping && Reading) delay=Math.Min(delay,show && !s.Stars && s.Scene<3 ? (Saving ? 85 : 50) : (media.Playing ? 90 : 300));
             if(frame.Interval.TotalMilliseconds!=delay) frame.Interval=TimeSpan.FromMilliseconds(delay);
         }
@@ -509,6 +528,7 @@ namespace Rimlight
         {
             if(quitting) return;
             quitting=true;
+            if(picker!=null) picker.Close();
             if(stage!=null) stage.Close();
             CancelSearch();
             frame.Stop(); poll.Stop(); save.Stop();
@@ -516,6 +536,7 @@ namespace Rimlight
             SystemEvents.DisplaySettingsChanged-=DisplaysChanged;
             SystemEvents.SessionSwitch-=SessionChanged;
             if(reopenHandler!=null) reopenHandler.Unregister(null);
+            ClearSource();
             DropOverlays();
             tray.Visible=false; tray.Dispose();
             audio.Dispose();
