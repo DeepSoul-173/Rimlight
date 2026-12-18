@@ -376,6 +376,7 @@ namespace Rimlight
             toggle=new Forms.ToolStripMenuItem("Edge lighting") { Checked=s.On };
             toggle.Click+=(o,e)=>ToggleEdges();
             menu.Items.Add("Screen sync",null,(o,e)=>{ s.Mode=3; s.On=true; checkAt=0; Changed(); });
+            menu.Items.Add("Auto detect YouTube / VLC",null,(o,e)=>PickSource(SourceKind.Auto));
             menu.Items.Add("Full-screen music",null,(o,e)=>EnterStage(false));
             menu.Items.Add(toggle);
             menu.Items.Add("Quit",null,(o,e)=>Quit());
@@ -461,7 +462,10 @@ namespace Rimlight
             if(!enabled && overlays.Count>0) { DropOverlays(); rebuild=true; }
             try
             {
-                if(capture!=null && (!active || !specific || demo || power<.002)) capture.Stop();
+                if(capture!=null && (!active || !specific || demo || power<.002))
+                {
+                    if(AutoSource) ClearSource(); else capture.Stop();
+                }
                 if(active && rebuild && now>=nextBuild && !failed) CreateOverlays();
                 if(now>=checkAt)
                 {
@@ -473,7 +477,12 @@ namespace Rimlight
                 ScreenColors input=null;
                 if(specific && !demo)
                 {
-                    if(active && power>=.002 && capture!=null) input=capture.Read(s,Saving,now);
+                    if(active && power>=.002)
+                    {
+                        if(AutoSource) FindVideo(now);
+                        if(capture!=null) input=capture.Read(s,Saving,now);
+                        if(AutoSource && input!=null) waitingSince=now;
+                    }
                     if(input==null) power=0;
                 }
                 foreach(var g in overlays)
@@ -493,7 +502,7 @@ namespace Rimlight
                 bool missing=audio.Enabled && !audio.Connected && audio.Error!=null;
                 string status=failed ? "Display unavailable" : demo ? "Test pulse" : !enabled ? "Lighting off" :
                     missing ? "Waiting for audio device" : !active ? "Waiting for playback" :
-                    specific ? (capture==null ? "Pick a source" : capture.Status ?? "Waiting for video") :
+                    specific ? (capture==null ? (AutoSource ? "Finding video" : "Pick a source") : capture.Status ?? "Waiting for video") :
                     s.Mode==3 ? (overlays.Any(g=>g.SampleFailed) ? "Screen unavailable" : "Screen sync") :
                     s.Mode==0 ? (now<loudUntil ? "Audio active" : "Listening") : s.Mode==1 ? "Drifting" : "Static";
                 SetStatus(status,active && !missing && !failed && power>0);
@@ -505,7 +514,8 @@ namespace Rimlight
             }
             int delay=Sleeping ? 1250 : !active ? 360 : s.Runner && (runner.Active || now<loudUntil || demo) ? (Saving ? 80 : 33) : s.Runner && !demo && s.Mode==2 ? 90 : s.Mode==3 && !demo ? (Saving ? 100 : 50) :
                 s.Mode==2 && !demo ? 360 : Saving ? 80 : (s.Mode==0 && now>loudUntil && !demo ? 120 : 40);
-            if(specific && !demo && (capture==null || power<.002) && !Sleeping) delay=180;
+            if(specific && !demo && (capture==null || power<.002) && !Sleeping)
+                delay=AutoSource ? (capture==null ? 350 : 85) : 180;
             if(!Sleeping && Reading) delay=Math.Min(delay,show && !s.Stars && s.Scene<3 ? (Saving ? 85 : 50) : (media.Playing ? 90 : 300));
             if(frame.Interval.TotalMilliseconds!=delay) frame.Interval=TimeSpan.FromMilliseconds(delay);
         }

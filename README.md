@@ -6,7 +6,7 @@ Rimlight adds a soft, click-through glow along your screen edges. It can follow 
 
 [![Try the interactive Rimlight demo. Switch scenes, change colors and adjust the glow.](docs/preview.png)](https://deepsoul-173.github.io/Rimlight/)
 
-**[Try Rimlight in your browser](https://deepsoul-173.github.io/Rimlight/)** · No installation required. Play the sample track, switch between Aurora, Pulse and Constellation, or try your own GIF or video. Sound starts muted. The demo draws the glow inside the browser. Select **Screen sync → Choose tab or window** in a supported desktop browser to share a YouTube tab or another video window with the preview. Select **Crop video** and drag across the preview to isolate the picture. **Stop capture** releases the stream. The demo requests video only. Files and frames stay on your device.
+**[Try Rimlight in your browser](https://deepsoul-173.github.io/Rimlight/)** · No installation required. Play the sample track, switch between Aurora, Pulse and Constellation, or try your own GIF or video. Sound starts muted. The demo draws the glow inside the browser. Select **Screen sync → Choose tab or window** in a supported desktop browser to share a YouTube tab or another video window with the preview. The browser will ask for a source each time. **Auto detect** finds the moving picture inside the shared tab or window. Use **Crop video** for manual framing. **Stop capture** releases the stream. The demo requests video only. Files and frames stay on your device.
 
 ## Updating from a previous version
 
@@ -26,18 +26,25 @@ Right-click the existing tray icon and choose **Quit** before opening the new ex
 
 Choose **Screen sync** on the Windows app's main panel, then choose a **Capture source**. The monitor menu at the bottom still controls where the light appears.
 
+**For automatic YouTube or VLC lighting**, choose **Screen sync → Auto detect** once, then play the video. You can also right-click the tray icon and choose **Auto detect YouTube / VLC**. The Windows app remembers this choice across restarts.
+
 ![Screen sync capture source controls on Windows](docs/capture.png)
 
 | Source | How to use it |
 | --- | --- |
+| **Auto detect** | Look for a YouTube player in a visible browser window or an open VLC window. Follow the main moving picture as it changes size or position. The glow goes dark after about five seconds without enough motion. |
 | **Video crop** | For YouTube, streaming sites, VLC or any windowed player, drag around the video itself. Exclude the title bar, controls and recommendations. Rimlight tracks that fraction of the window as it moves or resizes. |
 | **Window** | Click a visible player window to follow its whole picture, including any menus or borders. Overlapping apps are excluded. |
 | **Area** | Drag a fixed rectangle on the desktop. Whatever is visible there drives the glow, including overlapping apps. The panel hides after selection. Reopen it from the tray. |
 | **Display** | Follow the full picture on each selected monitor. Useful for full-screen video. |
 
-Press **Esc** to cancel picking. Windows may show a capture outline. Window and Video crop use [Windows Graphics Capture](https://learn.microsoft.com/en-us/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow) on Windows 10 version 1903 or later. A browser window follows its active tab. Use a separate browser window to keep the same video in view. If the page scrolls, changes layout or enters full screen, select the crop again.
+Auto detect checks window titles and process names locally. It favors a foreground player or a window matching the current media title. The video must be in the active browser tab. Switching to a tab without a YouTube video title stops capture of that window. If several players are running, bring the one you want to the front. A capture outline may appear while Rimlight looks for motion. Turn off edge lighting or choose another mode to stop automatic detection.
 
-Minimizing the window pauses its lighting. Restoring resumes the same source. After the window closes or Rimlight restarts, choose a source again. The app remembers the source type only. It does not silently switch to full-display capture. Automatic idle music view is suspended during window, video crop and area sync. Protected video may be blank.
+The detector uses motion across a small grid of pixels. It can miss quiet scenes, very small videos or unusual browser titles. Scrolling, animated sidebars and other moving content can interfere. Choose **Video crop** for a precise manual override.
+
+Press **Esc** to cancel picking. Auto detect, Window and Video crop use [Windows Graphics Capture](https://learn.microsoft.com/en-us/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow) on Windows 10 version 1903 or later. A browser window follows its active tab. Use a separate browser window to keep the same video in view. With a manual crop, reselect the picture after a layout change.
+
+Minimizing the window pauses its lighting. Restoring resumes the same source. Manual selections require a new pick after the window closes or Rimlight restarts. Auto detect resumes looking for playback on its own. It does not silently switch to full-display capture. Automatic idle music view is suspended during window, video crop and area sync. Protected video may be blank.
 
 **Tuning the light** Each of the four sides has 16 zones. A bright orange left edge and blue right edge create separate pools of light. Brightness, spread, rim width, softness and **Customize → Motion → Screen response** tune the effect. Other modes return to the selected color palette.
 
@@ -125,6 +132,7 @@ The check command briefly displays synthetic test windows to verify crop isolati
 - **Player.cs** coordinates automatic requests, lyric highlighting and video links.
 - **Settings.cs** handles preferences and local lyric timestamps.
 - **Stage.cs**, **Stage.xaml** and **Visuals.cs** handle the idle timer, layouts and backgrounds.
+- **VideoFinder.cs** identifies candidate players and **VideoRegion.cs** estimates the active video rectangle from successive frames.
 - **CaptureSource.cs**, **Sources.cs** and **WindowFrames.cs** select the desktop area or window and scale each captured video crop for analysis.
 - **ScreenColors.cs**, **Words.cs** and **Power.cs** handle screen sampling, word timing and display power events.
 - **Clip.cs** and **Embed.html** host the optional YouTube player. **Effects.cs** handles multicolor interpolation and the beat runner.

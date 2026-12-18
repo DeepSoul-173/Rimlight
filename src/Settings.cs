@@ -39,7 +39,7 @@ namespace Rimlight
                 for(int i=0;i<7;i++)
                     if(!Regex.IsMatch(v.Pairs[i]??"","^#[0-9a-fA-F]{6}#[0-9a-fA-F]{6}$")) v.Pairs[i]=null;
                 if(v.IdleMinutes<0 || v.IdleMinutes>30) v.IdleMinutes=3;
-                if(v.CaptureMode<0 || v.CaptureMode>3) v.CaptureMode=0;
+                if(v.CaptureMode<0 || v.CaptureMode>4) v.CaptureMode=0;
                 if(v.Scene<0 || v.Scene>4) v.Scene=0;
                 if(v.Spectrum==null || v.Spectrum.Length!=6 || Array.Exists(v.Spectrum,c=>!Regex.IsMatch(c??"","^#[0-9a-fA-F]{6}$")))
                     v.Spectrum=DefaultSpectrum();

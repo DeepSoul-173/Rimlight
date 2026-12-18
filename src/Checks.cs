@@ -258,6 +258,54 @@ namespace Rimlight
             throw new Exception("Capture timeout / "+source.Status);
         }
 
+        static void CheckDetection()
+        {
+            Require(VideoFinder.Player("chrome","Demo - YouTube - Google Chrome")=="YouTube" &&
+                VideoFinder.Player("msedge","Demo - YouTube — Microsoft Edge")=="YouTube" &&
+                VideoFinder.Player("firefox","Demo - YouTube — Mozilla Firefox")=="YouTube" &&
+                VideoFinder.Player("vlc","Movie - VLC media player")=="VLC","Recognize supported browser players and VLC");
+            Require(VideoFinder.Player("notepad","Demo - YouTube - Google Chrome")==null &&
+                VideoFinder.Player("chrome","YouTube - Google Chrome")==null &&
+                VideoFinder.Player("msedge","Other page - Microsoft Edge")==null,"Reject other windows and YouTube home");
+            var tracker=new VideoRegion();
+            byte[] pixels=new byte[128*80*4];
+            for(int i=0;i<128*80;i++) pixels[4*i+1]=255;
+            tracker.Observe(pixels,0);
+            for(int i=0;i<28;i++) pixels[i*4+1]=0;
+            tracker.Observe(pixels,.2);
+            Require(!tracker.Active(.2),"Ignore small control and cursor changes");
+            for(int frame=0;frame<4;frame++)
+            {
+                for(int y=15;y<65;y++)
+                for(int x=10;x<90;x++)
+                {
+                    int p=(y*128+x)*4;
+                    pixels[p+1]=0;
+                    pixels[p+(x<50 ? 2 : 0)]=(byte)(frame%2==0 ? 175 : 255);
+                }
+                // Simultaneous moving recommendation tile must not widen the crop.
+                for(int y=20;y<32;y++)
+                for(int x=105;x<119;x++) pixels[(y*128+x)*4]=(byte)(frame%2*200);
+                tracker.Observe(pixels,.5+.2*frame);
+                if(frame==0) Require(!tracker.Active(.5),"Reject a single page transition");
+            }
+            Require(tracker.Active(1.2) && tracker.Bounds==new System.Drawing.Rectangle(10,15,80,50),
+                "Find the main video and exclude a moving sidebar tile");
+            using(var colors=new ScreenColors(System.Drawing.Rectangle.Empty,-1))
+            {
+                colors.UpdatePixels(tracker.Crop(pixels));
+                Require(colors.At(3,.5).R>225 && colors.At(1,.5).B>225 && colors.At(2,.7).G<15,
+                    "Adaptive glow uses only video pixels on all sides");
+            }
+            Require(!tracker.Active(7),"Release stale lighting after motion stops");
+            for(int i=0;i<8;i++)
+            {
+                for(int p=0;p<pixels.Length;p+=4) pixels[p+1]=(byte)(i%2*255);
+                tracker.Observe(pixels,8+i*.22);
+            }
+            Require(tracker.Bounds==new System.Drawing.Rectangle(0,0,128,80),"Reacquire full-screen playback");
+        }
+
         static void CheckWindowSource()
         {
             var options=new Settings { Mode=3,Response=100 };
@@ -281,7 +329,15 @@ namespace Rimlight
                     e.Graphics.FillRectangle(swap ? System.Drawing.Brushes.Blue : System.Drawing.Brushes.Red,w/4,h/4,w/4,h/2);
                     e.Graphics.FillRectangle(swap ? System.Drawing.Brushes.Red : System.Drawing.Brushes.Blue,w/2,h/4,w/4,h/2);
                 };
+                player.Text="Sample - YouTube - Google Chrome";
                 player.Show(); player.Refresh();
+                using(var browser=new CaptureSource(player.Handle,SourceKind.Auto,
+                    new System.Drawing.RectangleF(0,0,1,1)){Player="YouTube"})
+                {
+                    Require(VideoFinder.StillMatches(player.Handle,"YouTube"),"Accept a YouTube browser title");
+                    player.Text="Other tab - Google Chrome";
+                    Require(browser.Read(options,false,0)==null && browser.Lost,"Stop before reading a different browser tab");
+                }
                 System.Windows.Forms.Application.DoEvents();
                 var video=new System.Drawing.Rectangle(240,205,160,90);
                 var crop=CaptureSource.Relative(CaptureSource.FrameRect(player.Handle),video);
@@ -320,6 +376,7 @@ namespace Rimlight
         int RunChecks()
         {
             File.WriteAllText("check.log","");
+            CheckDetection();
             CheckWindowSource();
             CheckMeter();
             var test=new Lyrics(new[]{"[01:04.02]Last","[00:02.5][00:04.239]First"});
@@ -342,6 +399,11 @@ namespace Rimlight
             Page("Main"); Snapshot("capture");
             Require(Get<FrameworkElement>("Sources").Visibility==Visibility.Visible &&
                 Get<FrameworkElement>("Swatches").Visibility==Visibility.Collapsed,"Expose source selection under Screen sync");
+            Btn("SourceAuto").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            var json=new System.Web.Script.Serialization.JavaScriptSerializer();
+            var reloaded=json.Deserialize<Settings>(json.Serialize(s));
+            Require(AutoSource && s.Mode==3 && s.On && reloaded.CaptureMode==(int)SourceKind.Auto,"Enable and remember automatic detection");
+            Snapshot("autodetect");
             s.CaptureMode=(int)SourceKind.Video; RefreshSources();
             Require(Text("PaletteName").Text=="Select again","Require explicit source selection on restart");
             Btn("SourceDisplay").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));

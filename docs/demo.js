@@ -160,7 +160,67 @@ function requestUI(){
     text("#sourceNote",$("#capture").disabled?"Tab capture is unavailable here. Try a desktop browser or the Windows app.":note);
   }
 }
+// Use motion inside the surface that the visitor explicitly shared.
+function detector(){
+  return {until:0,next:0,previous:null,age:new Uint8Array(96*60),
+    rows:new Uint16Array(60),cols:new Uint16Array(96),candidate:null};
+}
+function mainBand(values){
+  const threshold=Math.max(3,Math.floor(Math.max(...values)/7));
+  let start=0,last=-8,score=0,best=0,span=[0,0];
+  for(let i=0;i<values.length;i++){
+    if(values[i]<threshold)continue;
+    if(i-last>4){start=i;score=0;}
+    last=i;score+=values[i];
+    if(score>best){span=[start,i+1];best=score;}
+  }
+  return span;
+}
+function overlap(a,b){
+  if(!a||!b)return false;
+  const w=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
+  const h=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
+  return w>0&&h>0&&w*h>.72*Math.max(a.w*a.h,b.w*b.h);
+}
+function locateVideo(video,state){
+  const now=performance.now();
+  if(now<state.next)return;
+  state.next=now+130;
+  if(now>=state.until)region=null;
+  tiny.drawImage(video,0,0,96,60);
+  const pixels=tiny.getImageData(0,0,96,60).data;
+  const {age,cols,rows,previous}=state;
+  state.previous=pixels;
+  if(!previous)return;
+  rows.fill(0);cols.fill(0);
+  let changed=0;
+  for(let i=0;i<age.length;i++){
+    const p=i*4;
+    if(Math.abs(pixels[p]-previous[p])+Math.abs(pixels[p+1]-previous[p+1])+Math.abs(pixels[p+2]-previous[p+2])>=42){
+      age[i]=6;changed++;
+    }else if(age[i])age[i]--;
+    if(age[i])cols[i%96]++;
+  }
+  if(changed<30)return;
+  const [x,right]=mainBand(cols);
+  for(let j=0;j<60;j++)for(let i=x;i<right;i++)if(age[j*96+i])rows[j]++;
+  const [y,bottom]=mainBand(rows);
+  if(right-x<14||bottom-y<11||(right-x)*(bottom-y)<370)return;
+  const found={x:(x+1)/96,y:(y+1)/60,w:(right-x-2)/96,h:(bottom-y-2)/60};
+  if(overlap(region,found)){state.until=now+5000;return;}
+  if(overlap(state.candidate,found)&&now-state.when<3000){
+    region=found;state.until=now+5000;state.candidate=null;
+  }else{state.candidate=found;state.when=now;}
+}
+function autoCrop(){
+  resetCrop();
+  live.detect=detector();
+  $("#detect").setAttribute("aria-pressed","true");
+}
+$("#detect").onclick=autoCrop;
 function resetCrop(){
+  if(live)live.detect=null;
+  $("#detect").setAttribute("aria-pressed","false");
   region=null;anchor=null;
   $("#selectCrop").hidden=true;
   $("#crop").textContent="Crop video";
@@ -191,7 +251,7 @@ $("#capture").onclick=async()=>{
     live={stream,video,resume:playing};
     track.onended=()=>{if(live?.stream===stream)stopCapture();};
     if(track.readyState==="ended"||mode!=="Screen sync"){stopCapture();return;}
-    playing=false;syncPlayback();resetCrop();requestUI();
+    playing=false;syncPlayback();autoCrop();requestUI();
     $("#on").checked=true;
     await video.play();
   }catch(error){
@@ -237,6 +297,10 @@ cropBox.onpointerup=e=>{
 function drawLive(){
   const video=live.video;
   if(video.readyState<2 || !video.videoWidth){view=null;return;}
+  if(live.detect){
+    locateVideo(video,live.detect);
+    text("#sourceNote",region?"Following the moving video. Use Crop video to adjust manually.":"Waiting for video motion. Play the video or choose Crop video.");
+  }
   const r=region||{x:0,y:0,w:1,h:1};
   const sw=r.w*video.videoWidth,sh=r.h*video.videoHeight;
   const scale=Math.min(w/sw,h/sh);
@@ -578,7 +642,8 @@ function render(){
   if(stars)colors=theme==="Gold"?["#fff2b9","#df9652"]:theme==="Album art"?palettes["Album art"]:theme==="Spectrum"?palettes.Spectrum:colors;
   backdrop(colors,beat);
   if(live){
-    light(colors,Math.exp(-(performance.now()%500)*.006));
+    if(live.detect&&!region)glow.clearRect(0,0,w,h);
+    else light(colors,Math.exp(-(performance.now()%500)*.006));
     text("#info","Screen sync follows your selection. Capture stays local to this browser.");
     return;
   }

@@ -130,7 +130,9 @@ footer svg{width:15px}
 }
 #sources{padding:12px;border:1px solid #46405e;background:#201e2d;border-radius:12px;margin:-8px 0 17px}
 #capture,#liveButtons button{font-size:14px;background:#453967;padding:9px 10px;width:100%}
-#liveButtons{display:flex;gap:8px}
+#liveButtons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#liveButtons #detect{grid-column:1/-1}
+#liveButtons #detect[aria-pressed=true]{background:#d7ccff;color:#211630}
 #sourceNote{margin:10px 0 0;font-size:13px;color:#cec9db}
 #stage.live .clock,#stage.live #center,#stage.live #layout,#stage.live .player{display:none}
 #stage.live .corners{z-index:3}

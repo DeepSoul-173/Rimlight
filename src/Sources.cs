@@ -8,6 +8,33 @@ namespace Rimlight
     {
         CaptureSource capture;
         bool picking;
+        double nextScan,waitingSince;
+        IntPtr lastForeground;
+        bool AutoSource { get { return s.CaptureMode==(int)SourceKind.Auto; } }
+
+        void FindVideo(double now)
+        {
+            if(capture!=null && capture.Lost) ClearSource();
+            if(now<nextScan) return;
+            nextScan=now+(Saving ? 1.4 : .7);
+            IntPtr foreground=VideoFinder.GetForegroundWindow();
+            if(capture!=null && now-waitingSince<.7 && lastForeground==foreground) return;
+            lastForeground=foreground;
+            string player;
+            bool rotate=capture!=null && now-waitingSince>4;
+            if(capture!=null && now-waitingSince<3.5 && capture.Status=="Waiting for video") return;
+            var current=capture==null ? IntPtr.Zero : capture.Handle;
+            var window=VideoFinder.Find(current,rotate,media.Playing ? media.Title : null,out player);
+            if(window==current) return;
+            ClearSource();
+            if(window==IntPtr.Zero) return;
+            try
+            {
+                capture=new CaptureSource(window,SourceKind.Auto,new System.Drawing.RectangleF(0,0,1,1)) {Player=player};
+                waitingSince=now;
+            }
+            catch(Exception) { nextScan=now+3; }
+        }
         SourcePicker picker;
         void SetupSources()
         {
@@ -23,7 +50,7 @@ namespace Rimlight
             bool screen=s.Mode==3;
             Text("PaletteLabel").Text=screen ? "Capture source" : "Color palette";
             Text("PaletteName").Text=screen ?
-                (s.CaptureMode==0 ? "64 zones" : capture==null ? "Select again" : "Click to reselect") :
+                (AutoSource ? "YouTube or VLC" : s.CaptureMode==0 ? "64 zones" : capture==null ? "Select again" : "Click to reselect") :
                 s.Multi ? "Six colors" : names[s.Palette];
             Get<FrameworkElement>("Sources").Visibility=screen ? Visibility.Visible : Visibility.Collapsed;
             Get<FrameworkElement>("Swatches").Visibility=screen ? Visibility.Collapsed : Visibility.Visible;
@@ -40,7 +67,7 @@ namespace Rimlight
         {
             if(picking) return;
             CaptureSource next=null;
-            if(kind!=SourceKind.Display)
+            if(kind!=SourceKind.Display && kind!=SourceKind.Auto)
             {
                 picking=true; mediaDialog=true; testUntil=0;
                 try
@@ -66,7 +93,7 @@ namespace Rimlight
                     if(!quitting && (next==null || kind!=SourceKind.Area)) Open();
                 }
             }
-            ClearSource(); capture=next; s.CaptureMode=(int)kind;
+            ClearSource(); nextScan=0; capture=next; s.CaptureMode=(int)kind;
             s.On=true; s.Mode=3; testUntil=0; checkAt=0;
             RebuildSoon(); Changed();
         }

@@ -71,6 +71,7 @@ namespace Rimlight
         readonly Windows.Storage.Streams.Buffer buffer=new Windows.Storage.Streams.Buffer(128*80*4);
         readonly RectangleF crop;
         internal bool Ready,Resized;
+        internal VideoRegion Video;
         bool saving, interval;
         int lastReach,lastVibrance;
         internal WindowFrames(GraphicsCaptureItem item, RectangleF crop,bool saver)
@@ -107,7 +108,7 @@ namespace Rimlight
         }
 
         // Poll the transfer without blocking the UI. Only a 128 x 80 BGRA grid enters managed memory.
-        internal bool Read(ScreenColors colors,bool saver)
+        internal bool Read(ScreenColors colors,bool saver,double now)
         {
             if(saving!=saver) Pace(saver);
             bool changed=false;
@@ -121,12 +122,17 @@ namespace Rimlight
                 Ready=true;
                 changed=true;
             }
+            if(Video!=null)
+            {
+                if(changed) Video.Observe(pixels,now);
+                Ready=Video.Active(now);
+            }
             // A paused player may supply no more frames. Finish smoothing the last grid
             // and immediately apply any changes to the region analysis.
             if(Ready && (changed || colors.Change>2 || lastReach!=colors.Reach || lastVibrance!=colors.Vibrance))
             {
                 lastReach=colors.Reach; lastVibrance=colors.Vibrance;
-                colors.UpdatePixels(pixels);
+                colors.UpdatePixels(Video==null ? pixels : Video.Crop(pixels));
                 changed=colors.Change>2;
             }
             frame=pool.TryGetNextFrame();

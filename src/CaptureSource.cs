@@ -6,7 +6,7 @@ using Windows.Graphics.Capture;
 
 namespace Rimlight
 {
-    internal enum SourceKind { Display,Window,Video,Area }
+    internal enum SourceKind { Display,Window,Video,Area,Auto }
 
     internal sealed class CaptureSource : IDisposable
     {
@@ -22,6 +22,9 @@ namespace Rimlight
 
         internal readonly SourceKind Kind;
         readonly IntPtr window;
+        internal IntPtr Handle { get { return window; } }
+        internal string Player;
+        internal bool Lost { get { return closed || failed || !IsWindow(window); } }
         readonly GraphicsCaptureItem item;
         readonly RectangleF crop;
         readonly Rectangle area;
@@ -108,11 +111,19 @@ namespace Rimlight
                 }
                 else
                 {
-                    if(stream==null) stream=new WindowFrames(item,crop,saving);
-                    Changed=stream.Read(colors,saving);
+                    if(Kind==SourceKind.Auto && !VideoFinder.StillMatches(window,Player))
+                    {
+                        Stop(); Status="Waiting for video"; closed=true; return null;
+                    }
+                    if(stream==null)
+                    {
+                        stream=new WindowFrames(item,crop,saving);
+                        if(Kind==SourceKind.Auto) stream.Video=new VideoRegion();
+                    }
+                    Changed=stream.Read(colors,saving,now);
                     if(stream.Resized) { Stop(); Status="Resizing video"; return null; }
                     if(!stream.Ready) { Status="Waiting for video"; return null; }
-                    Status=Kind==SourceKind.Video ? "Video sync" : "Window sync";
+                    Status=Kind==SourceKind.Auto ? Player+" sync" : Kind==SourceKind.Video ? "Video sync" : "Window sync";
                 }
                 return colors;
             }
