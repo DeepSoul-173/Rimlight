@@ -132,6 +132,8 @@ namespace Rimlight
                 {
                     double t=(start+(side<2 ? i : length-1-i))/(double)total;
                     double k=runner.Light(t,settings.Reverse);
+                    if(runner.Sweeping && screen==null)
+                        profile[i]=(int)(Math.Min(1,.16+k*1.5)*31)*depth;
                     if(k>0)
                     {
                         int rgb=color[i];

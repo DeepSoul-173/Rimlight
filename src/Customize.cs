@@ -65,6 +65,11 @@ namespace Rimlight
             BindSlider("StarSpeed",s.StarSpeed,v=>s.StarSpeed=(int)v);
             BindSlider("Halo",s.Halo,v=>s.Halo=(int)v);
             BindSlider("Shade",s.Shade,v=>s.Shade=(int)v);
+            BindFlag("StarArt",s.StarArt,v=>s.StarArt=v);
+            BindFlag("Sweep",s.Sweep,v=>s.Sweep=v);
+            BindFlag("OnlineArt",s.OnlineArt,v=>s.OnlineArt=v);
+            BindSlider("Smoke",s.Smoke,v=>s.Smoke=(int)v);
+            BindSlider("CoverLight",s.CoverLight,v=>s.CoverLight=(int)v);
             BindFlag("Runner",s.Runner,v=>s.Runner=v);
             BindFlag("Multi",s.Multi,v=>{ s.Multi=v; if(v) s.Mono=false; });
             BindFlag("ShiftStars",s.ShiftStars,v=>s.ShiftStars=v);
@@ -121,7 +126,7 @@ namespace Rimlight
         {
             bool lyricsEnabled=s.AutoLyrics, videoEnabled=s.AutoVideo;
             ClearSource();
-            s=new Settings { AutoLyrics=lyricsEnabled, AutoVideo=videoEnabled }; lastIndex=-1;
+            s=new Settings { OnlineArt=s.OnlineArt, AutoLyrics=lyricsEnabled, AutoVideo=videoEnabled }; lastIndex=-1;
             phase=0; testUntil=0; pulse=0;
             UpdateDisplay();
             Changed();
@@ -162,6 +167,11 @@ namespace Rimlight
                 Range("RunGain",s.RunGain,"%");
                 Range("TrailCount",s.TrailCount,"");
                 Range("StarSpeed",s.StarSpeed,"%");
+                Get<CheckBox>("StarArt").IsChecked=s.StarArt;
+                Get<CheckBox>("Sweep").IsChecked=s.Sweep;
+                Get<CheckBox>("OnlineArt").IsChecked=s.OnlineArt;
+                Range("Smoke",s.Smoke,"%");
+                Range("CoverLight",s.CoverLight,"%");
                 Range("Halo",s.Halo,"%");
                 Range("Shade",s.Shade,"%");
                 Get<CheckBox>("Runner").IsChecked=s.Runner;

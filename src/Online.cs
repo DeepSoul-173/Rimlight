@@ -56,6 +56,7 @@ namespace Rimlight
     {
         readonly SemaphoreSlim gate=new SemaphoreSlim(1,1);
         readonly HttpClient client;
+        internal const string Agent="Rimlight/1.6 (https://github.com/DeepSoul-173/Rimlight)";
         readonly int gap;
         DateTime allowed;
         internal Endpoint(string root,int milliseconds)
@@ -67,7 +68,7 @@ namespace Rimlight
                 BaseAddress=new Uri(root),Timeout=TimeSpan.FromSeconds(14),MaxResponseContentBufferSize=3000000
             };
             // Identify the client using the public project page.
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("Rimlight/1.5 (https://github.com/DeepSoul-173/Rimlight)");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(Agent);
         }
         internal async Task<string> Get(string path,CancellationToken token)
         {
@@ -79,6 +80,7 @@ namespace Rimlight
                     TimeSpan wait=allowed-DateTime.UtcNow;
                     if(wait.TotalSeconds>20) throw new HttpRequestException("Service rate limited");
                     if(wait>TimeSpan.Zero) await Task.Delay(wait,token).ConfigureAwait(false);
+                    allowed=DateTime.UtcNow.AddMilliseconds(gap);
                     using(var response=await client.GetAsync(path,token).ConfigureAwait(false))
                     {
                         allowed=DateTime.UtcNow.AddMilliseconds(gap);
@@ -154,21 +156,35 @@ namespace Rimlight
         {
             return "\""+Regex.Replace(text,@"[\x00-\x1f]"," ").Replace("\\","\\\\").Replace("\"","\\\"")+"\"@en";
         }
-        internal static string VideoQuery(Song song)
+        static string SongFilter(Song song)
         {
             var labels=new []{song.Title,CultureInfo.InvariantCulture.TextInfo.ToTitleCase(song.Title.ToLowerInvariant())};
             string values=String.Join(" ",labels.Distinct().SelectMany(t=>new[]{Literal(t),Literal(t).Replace("\"@en","\"@mul")}));
-            // Prefer an explicit music video relationship. The song's own ID may be an audio upload.
-            return "SELECT DISTINCT ?video ?rank WHERE { VALUES ?label { "+values+" } "+
+            return "VALUES ?label { "+values+" } "+
                 "?song rdfs:label ?label ; wdt:P175 ?performer . ?performer (rdfs:label|skos:altLabel|wdt:P742) ?artist . "+
-                "FILTER(LCASE(STR(?artist))=LCASE(STR("+Literal(Song.Lead(song.Artist))+"))) "+
+                "FILTER(LCASE(STR(?artist))=LCASE(STR("+Literal(Song.Lead(song.Artist))+"))) ";
+        }
+
+        internal static async Task<Hit[]> CoverIds(Song song,CancellationToken token)
+        {
+            string query="SELECT DISTINCT ?cover ?rank WHERE { "+SongFilter(song)+
+                "{ ?song wdt:P436 ?cover . BIND(1 AS ?rank) } UNION "+
+                "{ ?song wdt:P361 ?album . ?album wdt:P436 ?cover ; wdt:P175 ?performer . BIND(2 AS ?rank) } } ORDER BY ?rank LIMIT 2";
+            var json=await wiki.Get("sparql?format=json&query="+Uri.EscapeDataString(query),token).ConfigureAwait(false);
+            return new JavaScriptSerializer().Deserialize<Response>(json).results.bindings;
+        }
+
+        internal static string VideoQuery(Song song)
+        {
+            // Prefer an explicit music video relationship. The song's own ID may be an audio upload.
+            return "SELECT DISTINCT ?video ?rank WHERE { "+SongFilter(song)+
                 "{ ?song wdt:P6718 ?clip . ?clip wdt:P1651 ?video . BIND(1 AS ?rank) } UNION "+
                 "{ ?song wdt:P31 wd:Q193977 ; wdt:P1651 ?video . BIND(2 AS ?rank) } "+
                 "} ORDER BY ?rank LIMIT 5";
         }
 
         internal sealed class Field { public string value {get;set;} }
-        internal sealed class Hit { public Field video {get;set;} public Field rank {get;set;} }
+        internal sealed class Hit { public Field cover {get;set;} public Field video {get;set;} public Field rank {get;set;} }
         internal sealed class Results { public Hit[] bindings {get;set;} }
         internal sealed class Response { public Results results {get;set;} }
 

@@ -31,7 +31,10 @@ const palettes={
   Sunset:["#ffbf53","#ff376b"],Orchid:["#ea91ff","#7154ff"],Citrus:["#deff55","#34ec91"],
   Custom:["#a0fcba","#47adff"],Spectrum:["#36f3dd","#469aff","#ac74ff","#ff5ba6","#ffb13c","#bbff60"]
 };
-let palette="Nebula",scene="Aurora",mode="Music sync",style="Word sync",theme="Spectrum",album=false;
+let palette="Nebula",scene="Aurora",mode="Music sync",style="Word sync",theme="Spectrum",album=false,compact=false;
+const lessMotion=matchMedia("(prefers-reduced-motion: reduce)");
+const artActive=()=>!live&&(scene==="Cover"||(scene==="Constellation"&&$("#starArt").checked));
+const sweeping=()=>artActive()&&$("#sweep").checked&&mode!=="Screen sync"&&!lessMotion.matches;
 const lines=["The city falls quiet","We follow the lights","All the way home","Under violet skies",
   "The rhythm takes us","Beyond the skyline","The stars drift closer","Until the morning"];
 let time=5.3,playing=!poster&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -54,6 +57,7 @@ function controls(id,...fields){
     slider.oninput=()=>{
       if(id==="screenSettings") setMode("Screen sync");
       if(id==="runningSettings") $("#runner").checked=true;
+      if(id==="artSettings"&&!artActive()){$("#starArt").checked=true;setScene("Constellation");}
       if(id==="starSettings") setScene("Constellation");
       update();
     };
@@ -70,6 +74,7 @@ controls("runningSettings",["speed","Travel speed",0,100,55],["width","Trail wid
 controls("motionSettings",["soft","Softness",0,100,55],["rim","Rim width",0,16,1," px"],["drift","Drift speed",0,100,45],
   ["reaction","Pulse depth",0,100,68],["repeat","Repeats",1,5,1,"×"]);
 controls("starSettings",["count","Words in trail",1,7,7,""],["shiftSpeed","Color speed",0,100,45],["halo","Star glow",0,100,72]);
+controls("artSettings",["smoke","Smoke",0,100,68],["coverLight","Cover brightness",0,100,55]);
 controls("localSettings",["shade","GIF / video tint",0,100,50]);
 function pressed(list,match){
   list.forEach(b=>b.setAttribute("aria-pressed",match(b)));
@@ -319,6 +324,8 @@ function setMode(name){
 function setScene(name){
   stopCapture();
   if(scene==="Local" && name!=="Local") clearMedia();
+  if(name==="Cover"){album=false;compact=true;}
+  else if(scene==="Cover")compact=false;
   scene=name;
   pressed(all("[data-scene]"),b=>b.dataset.scene===scene);
   render();
@@ -327,13 +334,19 @@ all("[data-mode]").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 all("[data-scene]").forEach(b=>b.onclick=()=>setScene(b.dataset.scene));
 all("input[type=checkbox]").forEach(b=>b.onchange=()=>{
   if(b.id==="runner"&&b.checked) $("#on").checked=true;
-  if(b.id==="shift") setScene("Constellation");
+  if(b.id==="shift"||b.id==="starArt") setScene("Constellation");
   render();
 });
 $("#layout").onclick=()=>{
-  album=!album;
-  if(scene==="Constellation") setScene("Aurora");
+  if(scene==="Constellation"){setScene("Cover");return;}
+  if(compact)compact=false;
+  else if(album){album=false;compact=true;}
+  else album=true;
   render();
+};
+$("#artToggle").onclick=()=>{
+  if(scene==="Constellation")setScene("Cover");
+  else{$("#starArt").checked=true;setScene("Constellation");}
 };
 $("#reset").onclick=()=>location.replace(location.pathname);
 function clearMedia(){
@@ -386,6 +399,8 @@ document.addEventListener("keydown",e=>{
   if(e.target.matches("button,input,a"))return;
   if(e.key===" "){e.preventDefault();$("#play").click();}
   if(e.key.toLowerCase()==="e") $("#on").click();
+  if(e.key.toLowerCase()==="p") setScene("Cover");
+  if(e.key.toLowerCase()==="a"&&scene==="Constellation") $("#starArt").click();
   if(e.key.toLowerCase()==="c") setScene(scene==="Constellation"?"Aurora":"Constellation");
 });
 
@@ -463,6 +478,40 @@ function pool(x,y,r,color,alpha){
   gradient.addColorStop(0,color);gradient.addColorStop(1,color+"00");
   ctx.globalAlpha=alpha;ctx.fillStyle=gradient;ctx.fillRect(x-r,y-r,2*r,2*r);ctx.globalAlpha=1;
 }
+const preview=document.createElement("canvas");
+preview.width=preview.height=18;
+const cover=$("#cover");
+function prepareArt(){
+  preview.getContext("2d").drawImage(cover,0,0,18,18);
+  render();
+}
+if(cover.complete&&cover.naturalWidth)preview.getContext("2d").drawImage(cover,0,0,18,18);
+else cover.addEventListener("load",prepareArt);
+function artwork(beat){
+  const size=Math.max(w,h);
+  ctx.globalAlpha=v.coverLight*(compact ? .011:.009);
+  ctx.drawImage(compact?preview:cover,(w-size)/2,(h-size)/2,size,size);
+  ctx.globalAlpha=1;
+  if(!v.smoke)return;
+  ctx.save();
+  ctx.globalCompositeOperation="screen";
+  for(let side=0;side<2;side++){
+    const t=time*.56+side*4.3;
+    const stream=new Path2D();
+    for(let p=0;p<=80;p++){
+      const u=p/80,f=u*7+t,curl=f+1.45*Math.sin(u*4+t*.49);
+      const x=(side ? .78:.22)+(.076+beat*.015)*Math.sin(curl)+.03*Math.sin(f*2.3-t*.8);
+      stream.lineTo(x*w,u*h);
+    }
+    ctx.strokeStyle=side?"#ffdab0":"#e9d6ff";
+    for(let i=1;i<9;i++){
+      ctx.globalAlpha=v.smoke*.0019/i;
+      ctx.lineWidth=i*i*w*.00086;
+      ctx.stroke(stream);
+    }
+  }
+  ctx.restore();
+}
 function backdrop(colors,beat){
   ctx.globalCompositeOperation="source-over";
   ctx.clearRect(0,0,w,h);
@@ -474,6 +523,10 @@ function backdrop(colors,beat){
   ctx.fillRect(0,0,w,h);
   if(scene==="Dark")return;
   const stars=scene==="Constellation";
+  if(artActive()&&cover.complete&&cover.naturalWidth){
+    artwork(beat);
+    if(!stars)return;
+  }
   const a=colors[0],b=colors[Math.floor(colors.length/2)];
   const x=.08+.075*Math.sin(time*.6),y=.44+.11*Math.cos(time*.72);
   pool(w*x,h*y,w*.59,a,stars ? 0.085 :.22+beat*.06);
@@ -521,15 +574,20 @@ function constellation(colors,beat){
   const offset=lines.slice(0,Math.floor(time/4)).reduce((n,l)=>n+l.split(" ").length,0);
   const n=offset+Math.floor(time%4/4*lines[Math.floor(time/4)].split(" ").length);
   const short=w<520;
+  const progress=time%4/4*lines[Math.floor(time/4)].split(" ").length;
+  const mix=lessMotion.matches?1:1-(1-clamp((progress%1)*3.8))**3;
+  const end=positions[n%positions.length],from=positions[(n+positions.length-1)%positions.length];
+  const tip=end.map((p,k)=>from[k]+(p-from[k])*mix);
+  if(artActive())pool(tip[0]*w,tip[1]*h,w*.38,"#080721",.53);
   ctx.textAlign="center";ctx.lineWidth=1.4;
   for(let i=v.count-1;i>=0;i--){
     const idx=(n+positions.length-i)%positions.length;
-    const [x,y]=positions[idx].map((p,k)=>p*(k?h:w));
+    const [x,y]=(i?positions[idx]:tip).map((p,k)=>p*(k?h:w));
     const c="rgb("+sample(colors,shift+i/7)+")";
     ctx.fillStyle=ctx.strokeStyle=c;
     ctx.globalAlpha=1-i*.09;
     if(i){
-      const next=positions[(idx+1)%positions.length];
+      const next=i===1?tip:positions[(idx+1)%positions.length];
       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(next[0]*w,next[1]*h);ctx.stroke();
     }else{
       ctx.beginPath();ctx.arc(x,y,short?14:21,0,2*Math.PI);ctx.stroke();
@@ -590,7 +648,7 @@ function light(colors,beat){
   const energy=mode==="Music sync"?1+v.reaction*.01*(beat-.38):1;
   const shift=mode==="Static"?0:phase;
   const total=2*(w+h),start=[0,w,w+h,2*w+h];
-  const running=$("#runner").checked,reverse=$("#reverse").checked;
+  const sweep=sweeping(),running=$("#runner").checked,reverse=$("#reverse").checked;
   for(let side=0;side<4;side++){
     if(!sides[side])continue;
     const length=side%2?h:w;
@@ -606,8 +664,9 @@ function light(colors,beat){
       const color=zones?zones[k].map((c,j)=>c+(zones[Math.min(11,k+1)][j]-c)*(z-k)):sample(colors,u*v.repeat+shift);
       const power=clamp(Math.max(...color)/220);
       const d=((reverse?u-travel:travel-u)+1)%1;
-      const spark=running?clamp(d*12/(v.width*.01))*clamp(1-d/(v.width*.01))**2*v.gain*.01*(.34+.66*beat):0;
-      const opacity=clamp(v.brightness*.01*(energy*(pixels?1-v.intensity*.01*(1-power):1)+spark));
+      const sweepLight=sweep&&d<v.width*.017?Math.sin(Math.PI*d/(v.width*.017))**2*v.gain*.01:0;
+      const spark=sweep?sweepLight:running?clamp(d*12/(v.width*.01))*clamp(1-d/(v.width*.01))**2*v.gain*.01*(.34+.66*beat):0;
+      const opacity=clamp(v.brightness*.01*(energy*(sweep ? .33:pixels?1-v.intensity*.01*(1-power):1)+spark));
       const depth=v.spread*(pixels?1+v.depth*.01*(power*1.25-.7):1);
       for(let j=0;j<strip.height;j++){
         const p=(j*strip.width+i)*4;
@@ -648,14 +707,17 @@ function render(){
     return;
   }
   if(stars)constellation(colors,beat);
-  light(colors,beat);
+  light(artActive()?palettes["Album art"]:colors,beat);
   const i=Math.floor(time/4),words=lines[i].split(" "),active=Math.floor(time%4/4*words.length);
-  const key=[i,active,style,album,stars].join("|");
+  const key=[i,active,style,album,stars,compact,artActive()].join("|");
   if(key!==lastLine){
     lastLine=key;
     stage.classList.toggle("album",album&&!stars&&style!=="Clock");
-    $("#center").hidden=stars||style==="Clock";
-    $("#layout").innerHTML=album&&!stars?icon("film")+"Album":icon("moon")+"Night";
+    stage.classList.toggle("compact",compact&&!stars);
+    $("#artToggle").hidden=stars?!artActive():!compact;
+    $("#artToggle").setAttribute("aria-label",stars?"Return to compact player":"Expand cover to Constellation");
+    $("#center").hidden=compact||stars||style==="Clock";
+    $("#layout").innerHTML=compact&&!stars?icon("film")+"Compact":album&&!stars?icon("film")+"Album":icon("moon")+"Night";
     text("#previous",lines[(i+7)%8]);text("#next",lines[(i+1)%8]);
     $("#line").innerHTML=words.map((word,n)=>n===active&&style==="Word sync"?"<em>"+word+"</em>":word).join(" ");
   }
@@ -671,7 +733,7 @@ function render(){
   $("#seek").value=time;
   $("#seek").style.setProperty("--value",time/32*100+"%");
   text("#info",scene==="Local"?"This file stays on your device. Switch scenes to release it.":stars?
-    "Constellation follows each word. Choose a theme and trail length in Player.":!$("#on").checked?
+    "Choose a theme, cover brightness and smoke in Player.":compact?"Select the cover to open Constellation.":!$("#on").checked?
     "Edge lighting is off. The player keeps going independently.":help[mode]);
 }
 function resize(){
@@ -691,7 +753,7 @@ function frame(now){
     time=(time+dt)%32;
     const dir=$("#reverse").checked?-1:1;
     if(mode!=="Static")phase=(phase+dt*dir*v.drift*(mode==="Drift" ? 0.0018 :.0011)+1)%1;
-    travel=(travel+dt*dir*(.14+v.speed*.009)+1)%1;
+    travel=(travel+dt*dir*(sweeping() ? .035+v.speed*.002:.14+v.speed*.009)+1)%1;
     music();render();
   }
   requestAnimationFrame(frame);

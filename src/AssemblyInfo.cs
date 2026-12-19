@@ -5,6 +5,6 @@ using System.Runtime.Versioning;
 [assembly: AssemblyProduct("Rimlight")]
 [assembly: AssemblyDescription("Music-reactive edge lighting for Windows")]
 [assembly: AssemblyCopyright("Copyright © 2026 Rimlight contributors")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.6.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]

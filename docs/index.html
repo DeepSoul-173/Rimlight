@@ -22,7 +22,7 @@
       <canvas id="visual" aria-hidden="true"></canvas>
       <canvas id="edge" aria-hidden="true"></canvas>
       <div class="corners">
-        <button id="layout" title="Switch between Night and Album"><i data-icon="moon"></i>Night</button>
+        <button id="layout" title="Switch between Night, Album and Compact"><i data-icon="moon"></i>Night</button>
         <button id="stopCapture" hidden>Stop capture</button>
         <button id="expand" aria-label="Full screen" title="Full screen"><i data-icon="expand"></i></button>
       </div>
@@ -32,6 +32,7 @@
         <img src="album.svg" id="cover" alt="">
         <div id="lyrics"><small id="previous"></small><div id="line"></div><small id="next"></small></div>
       </div>
+      <button id="artToggle" hidden><img src="album.svg" alt=""></button>
       <div class="player">
         <div class="track"><img src="album.svg" width="46" height="46" alt=""><div>Midnight<small>Demo track</small></div></div>
         <div class="transport">
@@ -47,6 +48,7 @@
       <button data-scene="Aurora"><i data-icon="wave"></i>Aurora</button>
       <button data-scene="Pulse"><i data-icon="pulse"></i>Pulse</button>
       <button data-scene="Constellation"><i data-icon="star"></i>Constellation</button>
+      <button data-scene="Cover"><i data-icon="film"></i>Cover</button>
       <button data-scene="Dark"><i data-icon="moon"></i>Dark</button>
       <button id="local" data-scene="Local" title="Choose a GIF or video from this device"><i data-icon="film"></i>GIF / video</button>
       <input id="file" type="file" accept="image/gif,video/*" hidden>
@@ -96,6 +98,10 @@
       <div class="segment" id="themes"></div>
       <label class="switch">Shift with music<input id="shift" type="checkbox" checked></label>
       <div id="starSettings"></div>
+      <h2>Album backdrop</h2>
+      <label class="switch">Cover behind stars<input id="starArt" type="checkbox" checked></label>
+      <label class="switch">Continuous edge sweep<input id="sweep" type="checkbox" checked></label>
+      <div id="artSettings"></div>
       <h2>Six-color palette</h2>
       <div class="colors" id="six"></div>
       <div id="localSettings"></div>

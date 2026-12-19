@@ -150,7 +150,7 @@ namespace Rimlight
             finally { busy = false; }
         }
 
-        static BitmapImage Decode(byte[] bytes)
+        internal static BitmapImage Decode(byte[] bytes)
         {
             using (var memory = new MemoryStream(bytes))
             {

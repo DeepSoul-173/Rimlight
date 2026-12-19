@@ -6,8 +6,8 @@
   <Style TargetType="Button">
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Foreground" Value="White"/>
-   <Setter Property="Background" Value="#1EFFFFFF"/>
-   <Setter Property="Padding" Value="14,12"/>
+   <Setter Property="Background" Value="#990F0D1B"/>
+   <Setter Property="Padding" Value="12,12"/>
    <Setter Property="FontWeight" Value="SemiBold"/>
    <Setter Property="Template">
     <Setter.Value>
@@ -37,6 +37,20 @@
    <Viewbox Stretch="Fill">
     <Canvas Name="Swirl" Width="1440" Height="810"/>
    </Viewbox>
+  </Grid>
+  <Grid Name="ArtLayer" IsHitTestVisible="False" Visibility="Collapsed" Background="#060610" ClipToBounds="True">
+   <Border Name="Wash"/>
+   <Image Name="SoftArt" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="Linear"/>
+   <Image Name="BackdropArt" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+   <Border>
+    <Border.Background>
+     <RadialGradientBrush RadiusX=".68" RadiusY=".71">
+      <GradientStop Color="#32040810" Offset="0"/><GradientStop Color="#18040810" Offset=".65"/>
+      <GradientStop Color="#C4060711" Offset="1"/>
+     </RadialGradientBrush>
+    </Border.Background>
+   </Border>
+   <Image Name="Mist" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear"/>
   </Grid>
   <Image Name="Animated" IsHitTestVisible="False" Stretch="UniformToFill"/>
   <Grid Name="FilmLayer" IsHitTestVisible="False"/>
@@ -137,18 +151,48 @@
       </Border>
      </StackPanel>
     </Grid>
-    <Grid Name="Starlight" Visibility="Collapsed" Background="#080911">
+    <Grid Name="Pocket" Visibility="Collapsed">
+     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,42,0,0" Width="330">
+      <TextBlock Name="PocketDate" FontFamily="Georgia" FontSize="22" HorizontalAlignment="Center" Text="Wed 16 Dec"/>
+      <TextBlock Name="PocketTime" FontFamily="Georgia" FontSize="92" HorizontalAlignment="Center" Text="22:24" Margin="0,0,0,18"/>
+      <Button Name="ExpandCover" Background="Transparent" Padding="0" ToolTip="Open Constellation">
+       <Border Name="PocketArt" BorderBrush="#45FFFFFF" BorderThickness="1" CornerRadius="23" Width="306" Height="306"/>
+      </Button>
+      <Border Width="306" CornerRadius="21" Background="#C50B0B14" BorderThickness="1" BorderBrush="#49FFFFFF" Padding="20,13,20,8" Margin="0,14,0,0">
+       <StackPanel>
+        <TextBlock Name="PocketSong" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Name="PocketArtist" FontSize="16" Foreground="#BFFFFFFF" TextTrimming="CharacterEllipsis"/>
+        <Border Height="4" CornerRadius="2" Background="#42FFFFFF" Margin="0,12,0,6"><Border Name="PocketFill" Width="0" HorizontalAlignment="Left" CornerRadius="2" Background="White"/></Border>
+        <Grid>
+         <TextBlock Name="PocketElapsed" VerticalAlignment="Center" FontSize="12" Foreground="#CFFFFFFF" Text="0:00"/>
+         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+          <Button Name="PocketBack" Style="{StaticResource Transport}" Content="&#xE892;" FontSize="17" ToolTip="Previous track"/>
+          <Button Name="PocketPlay" Style="{StaticResource Transport}" Content="&#xE768;" ToolTip="Play or pause"/>
+          <Button Name="PocketNext" Style="{StaticResource Transport}" Content="&#xE893;" FontSize="17" ToolTip="Next track"/>
+         </StackPanel>
+         <TextBlock Name="PocketEnd" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="#CFFFFFFF" Text="–:––"/>
+        </Grid>
+       </StackPanel>
+      </Border>
+     </StackPanel>
+    </Grid>
+    <Grid Name="Starlight" Visibility="Collapsed">
      <Canvas Name="StarField" Width="1440" Height="810"/>
      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,52,0,0">
       <TextBlock Name="StarDate" FontSize="23" FontFamily="Georgia" HorizontalAlignment="Center" Foreground="#EEE3CD" Text="Wed 16 Dec"/>
       <TextBlock Name="StarClock" FontSize="102" FontFamily="Georgia" HorizontalAlignment="Center" Foreground="#F5EBD6" Margin="0,-3,0,0" Text="22:24"/>
      </StackPanel>
+     <Button Name="ReturnCover" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,75,128" Background="Transparent" Padding="0" ToolTip="Return to compact player">
+      <Border Name="Thumb" Width="66" Height="66" CornerRadius="15" BorderBrush="#85FFFFFF" BorderThickness="1"/>
+     </Button>
      <TextBlock Name="StarStatus" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,116" FontSize="13" FontWeight="SemiBold" Foreground="#ABFFFFFF"/>
     </Grid>
     <StackPanel Name="Dock" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,40" Orientation="Horizontal">
      <Button Name="Edges" Margin="5,0" ToolTip="Toggle edge lighting (E)"/>
-     <Button Name="Layout" Margin="5,0" Content="Layout • Night" ToolTip="Switch between night cards and the album player"/>
+     <Button Name="Layout" Margin="5,0" Content="Layout • Night" ToolTip="Switch between Night, Album and Compact. Click the compact cover for stars."/>
+     <Button Name="Compact" Content="Compact" Margin="5,0" ToolTip="Center the clock, cover and music controls (P)"/>
      <Button Name="Stars" Content="Constellation" Margin="5,0" ToolTip="Connect the words in a moving star trail (C)"/>
+     <Button Name="ArtMode" Content="Cover" Margin="5,0" ToolTip="Use song artwork as the background (A)"/>
      <Button Name="Aura" Content="Aurora" Margin="5,0"/>
      <Button Name="Beat" Content="Pulse" Margin="5,0"/>
      <Button Name="OnlineClip" Content="Auto video" Margin="5,0" ToolTip="Match this song on Wikidata and load the YouTube player (V)"/>

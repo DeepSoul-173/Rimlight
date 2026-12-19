@@ -19,6 +19,7 @@ namespace Rimlight
         readonly Line[] links=new Line[Count-1];
         readonly Canvas marker=new Canvas { Width=92, Height=92, IsHitTestVisible=false };
         readonly TranslateTransform move=new TranslateTransform();
+        readonly TranslateTransform shiftLabel=new TranslateTransform();
         readonly ScaleTransform grow=new ScaleTransform();
         readonly SolidColorBrush bright=new SolidColorBrush(Color.FromRgb(255,246,220));
         readonly SolidColorBrush[] colors=new SolidColorBrush[Count];
@@ -33,7 +34,7 @@ namespace Rimlight
             {
                 double t=shift+(Count-1-i)*.143;
                 Color c=s.StarTheme==1 ? Spectrum.At(stops,t) : Palette.Mix(pair.A,pair.B,.5-.5*Math.Cos(t*Math.PI*2));
-                colors[i].Color=Palette.Mix(c,Colors.White,.23);
+                colors[i].Color=Palette.Mix(c,Colors.White,s.StarArt && i!=Count-1 ? .54 : .23);
             }
             var focus=colors[Count-1].Color;
             EdgePalette=new Palette(focus,colors[Count-4].Color);
@@ -48,6 +49,7 @@ namespace Rimlight
         Lyrics source;
         int lastLine=-999, lastWord=-999, baseIndex;
         readonly Dictionary<int,int> starts=new Dictionary<int,int>();
+        internal Point Focus { get; private set; }
         internal int Position { get; private set; }
         bool exact;
         bool showing;
@@ -88,7 +90,9 @@ namespace Rimlight
             }
             var active=labels[Count-1];
             active.FontWeight=FontWeights.Bold; active.Foreground=Brushes.White;
-            active.RenderTransform=grow; active.RenderTransformOrigin=new Point(.5,0);
+            var transforms=new TransformGroup();
+            transforms.Children.Add(grow); transforms.Children.Add(shiftLabel);
+            active.RenderTransform=transforms; active.RenderTransformOrigin=new Point(.5,0);
             active.Effect=new DropShadowEffect { Color=Color.FromRgb(255,222,176),BlurRadius=20,ShadowDepth=0,Opacity=.54 };
             var halo=new Ellipse { Width=80,Height=80,Fill=haloBrush };
             Canvas.SetLeft(halo,6); Canvas.SetTop(halo,6); marker.Children.Add(halo);
@@ -147,18 +151,29 @@ namespace Rimlight
             int end=((baseIndex+current)%locations.Length+locations.Length)%locations.Length;
             Position=end;
             HideTrail();
+            links[Count-2].BeginAnimation(Line.X2Property,null);
+            links[Count-2].BeginAnimation(Line.Y2Property,null);
             for(int i=1;i<n;i++)
             {
                 int slot=Count-1-i;
                 Point p=locations[(end+locations.Length-i)%locations.Length];
                 Point next=locations[(end+locations.Length-i+1)%locations.Length];
                 var label=labels[slot]; var spark=points[slot]; var link=links[slot];
-                double opacity=1-i*.105;
+                double opacity=1-i*.076;
                 label.Text=trail[current-i].Text.Trim(); label.Width=146; label.Opacity=opacity;
                 Canvas.SetLeft(label,p.X-73); Canvas.SetTop(label,p.Y+11);
                 Canvas.SetLeft(spark,p.X); Canvas.SetTop(spark,p.Y); spark.Opacity=opacity;
                 link.X1=p.X; link.Y1=p.Y; link.X2=next.X; link.Y2=next.Y; link.Opacity=opacity*.76;
                 label.Visibility=spark.Visibility=link.Visibility=Visibility.Visible;
+            }
+            if(n>1 && animate && showing)
+            {
+                var head=links[Count-2];
+                var endPoint=locations[end];
+                head.BeginAnimation(Line.X2Property,new DoubleAnimation(move.X+46,endPoint.X,TimeSpan.FromMilliseconds(200))
+                    { EasingFunction=new CubicEase { EasingMode=EasingMode.EaseOut },FillBehavior=FillBehavior.Stop });
+                head.BeginAnimation(Line.Y2Property,new DoubleAnimation(move.Y+46,endPoint.Y,TimeSpan.FromMilliseconds(200))
+                    { EasingFunction=new CubicEase { EasingMode=EasingMode.EaseOut },FillBehavior=FillBehavior.Stop });
             }
             SetCurrent(locations[end],trail[current].Text.Trim(),animate && showing);
             showing=true;
@@ -174,6 +189,7 @@ namespace Rimlight
         void SetCurrent(Point p,string text,bool animate)
         {
             var label=labels[Count-1];
+            Focus=p;
             label.Text=text;
             label.FontSize=text.Length<9 ? 60 : text.Length<17 ? 46 : 31;
             label.Width=520;
@@ -181,6 +197,8 @@ namespace Rimlight
             Canvas.SetTop(label,p.Y+32);
             Animate(move,TranslateTransform.XProperty,move.X,p.X-46,animate);
             Animate(move,TranslateTransform.YProperty,move.Y,p.Y-46,animate);
+            Animate(shiftLabel,TranslateTransform.XProperty,(move.X+46-p.X)*.36,0,animate);
+            Animate(shiftLabel,TranslateTransform.YProperty,(move.Y+46-p.Y)*.36,0,animate);
             Animate(grow,ScaleTransform.ScaleXProperty,.77,1,animate);
             Animate(grow,ScaleTransform.ScaleYProperty,.77,1,animate);
         }

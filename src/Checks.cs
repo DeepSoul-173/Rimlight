@@ -176,6 +176,7 @@ namespace Rimlight
             TintStars(7.99);
             Require(stars.EdgePalette.A!=star,"Adaptive star colors change with playback");
             StageShot("constellation");
+            CheckArt(sampleLyrics);
             s.ShiftStars=false; s.TrailCount=3;
             TintStars(7.99); star=stars.EdgePalette.A; TintStars(126);
             stars.Update(sampleLyrics,0,7.99,"Midnight",false);
@@ -216,6 +217,74 @@ namespace Rimlight
             ResetAll();
         }
 
+        void CheckArt(Lyrics sample)
+        {
+            var id="9b905cac-df8d-4942-bc4e-4fe0f2ed635f";
+            var row="{\"recordings\":[{\"title\":\"Midnight\",\"length\":180000,\"artist-credit\":[{\"name\":\"Sample\"}],\"releases\":[{\"status\":\"Official\",\"release-group\":{\"id\":\""+id+"\",\"primary-type\":\"Album\"}}]}]}";
+            Require(System.Linq.Enumerable.FirstOrDefault(Covers.Candidates(new Song("Midnight","Sample",180),row))==Guid.Parse(id),"Match the recording to a release group");
+            Require(!System.Linq.Enumerable.Any(Covers.Candidates(new Song("Midnight","Other",180),row)) &&
+                !System.Linq.Enumerable.Any(Covers.Candidates(new Song("Midnight","Sample",230),row)),"Reject other artists and versions");
+            Require(!Covers.Archive(new Uri("https://archive.org.example.com/")) && !Covers.Archive(new Uri("http://archive.org/")) &&
+                Covers.Archive(new Uri("https://ia801.archive.org/")),"Restrict artwork redirects");
+            var art=new DrawingVisual();
+            using(var dc=art.RenderOpen())
+            {
+                var sky=new LinearGradientBrush(Palette.Parse("#251A72"),Palette.Parse("#FF9274"),90);
+                sky.GradientStops.Insert(1,new GradientStop(Palette.Parse("#AE52AF"),.39));
+                dc.DrawRectangle(sky,null,new Rect(0,0,320,320));
+                dc.DrawEllipse(Brush("#FFE3B9"),null,new Point(99,139),53,53);
+                dc.DrawGeometry(Brush("#8044A1"),null,Geometry.Parse("M0,160 L42,145 103,178 192,146 253,174 320,110 320,320 0,320Z"));
+                dc.DrawGeometry(Brush("#392273"),null,Geometry.Parse("M0,131 L77,196 132,187 174,208 265,160 320,181 320,320 0,320Z"));
+                dc.DrawGeometry(Brush("#111139"),null,Geometry.Parse("M0,190 L97,230 181,213 237,224 320,201 320,320 0,320Z"));
+            }
+            var source=new RenderTargetBitmap(320,320,96,96,PixelFormats.Pbgra32);
+            source.Render(art);
+            var png=new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(source));
+            using(var memory=new MemoryStream()) { png.Save(memory); media.Art=Media.Decode(memory.ToArray()); }
+            media.Extracted=Palette.FromArt(media.Art);
+            Require(NeedsCover(null) && !NeedsCover(media.Art),"Prefer existing square artwork");
+            s.StarTheme=2;
+            UpdateStage();
+            stars.Update(sample,0,7.99,"Midnight",false); TintStars(7.99); FocusArt();
+            Require(softMask!=null && smoke!=null && CoverColors.A==media.Extracted.Value.A,"Adaptive album backdrop with lyric focus");
+            smoke.Draw(5,CoverColors,.58,.4);
+            var frame=new int[384*216];
+            smoke.Image.CopyPixels(frame,384*4,0);
+            smoke.Draw(7,CoverColors,.68,.65);
+            var next=new int[frame.Length];
+            smoke.Image.CopyPixels(next,384*4,0);
+            Require(!System.Linq.Enumerable.SequenceEqual(frame,next),"Smoke moves with playback");
+            StageShot("cover-stars");
+            stars.Update(sample,1,8.1,"Midnight",true);
+            FocusArt();
+            Require(stars.Focus.X>0 && Math.Abs(softMask.Center.X-stars.Focus.X/1440)<.001,
+                "Animated star and soft-focus target follow the next lyric");
+            stars.Update(sample,0,7.99,"Midnight",false);
+            Require(OnStage<System.Windows.Controls.StackPanel>("Dock").ActualWidth<=1440,"Full-screen controls fit");
+            ToggleArt();
+            Require(s.Stars && !ArtScene && smoke==null && OnStage<System.Windows.Controls.Image>("BackdropArt").Source==null,"Dark Constellation releases the artwork and smoke");
+            ToggleArt();
+            Control("ReturnCover").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Require(PocketScene && ArtScene && softMask==null,"Return to compact cover");
+            media.Duration=180; StageTime(54);
+            smoke.Draw(6,CoverColors,.3,.5);
+            StageShot("compact");
+            Require(OnStage<System.Windows.Controls.Border>("PocketArt").Background is ImageBrush &&
+                OnStage<System.Windows.Controls.Border>("Thumb").Background is ImageBrush,"Compact and return button display the cover");
+            Control("ExpandCover").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Require(s.Stars && softMask!=null,"Expand compact artwork back to stars");
+            var sweep=new Runner();
+            sweep.Update(s,1,.1,0,true,true);
+            Require(sweep.Active && sweep.Sweeping && sweep.Light(.86,false)>0,"Continuous sweep between beats");
+            sweep.Update(s,2,.1,.8,false,true);
+            Require(!sweep.Active && !sweep.Sweeping,"Edge off overrides artwork sweep");
+            s.Compact=false; s.Classic=true; s.StarTheme=1;
+            media.Duration=0; media.Art=null; media.Extracted=null;
+            UpdateStage();
+            Require(softMask==null && OnStage<System.Windows.Controls.Image>("SoftArt").Source==null,"No previous art on a missing cover");
+        }
+
         static unsafe void CheckMeter()
         {
             var meter=new Meter();
@@ -234,9 +303,12 @@ namespace Rimlight
             var song=new Song("Blinding Lights","The Weeknd",200);
             var words=Task.Run(()=>Online.LyricsFor(song,CancellationToken.None));
             var clip=Task.Run(()=>Online.VideoFor(song,CancellationToken.None));
-            try { Task.WaitAll(words,clip); }
+            var cover=Task.Run(()=>Covers.Find(song,CancellationToken.None));
+            try { Task.WaitAll(words,clip,cover); }
             finally
             {
+                if(cover.IsFaulted) File.AppendAllText("check.log","Artwork: "+cover.Exception.GetBaseException().Message+"\r\n");
+                else Require(cover.Result!=null && cover.Result.IsFrozen,"Live song lookup and Cover Art Archive match");
                 if(words.IsFaulted) File.AppendAllText("check.log","Lyrics: "+words.Exception.GetBaseException().Message+"\r\n");
                 else Require(words.Result.Timed!=null && words.Result.Timed.Lines.Count>5,"Live LRCLIB timed track");
                 if(clip.IsFaulted) File.AppendAllText("check.log","Video: "+clip.Exception.GetBaseException().Message+"\r\n");

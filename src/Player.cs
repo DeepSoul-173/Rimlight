@@ -80,7 +80,7 @@ namespace Rimlight
             bool needWords=false, needVideo=false;
             if(!local)
             {
-                if(!s.AutoLyrics || (StageActive && !s.Stars && s.LyricStyle==2)) Message("Offline","Open a local LRC file","Turn on Auto lyrics for online matching.");
+                if(!s.AutoLyrics || (StageActive && !s.Stars && (s.LyricStyle==2 || PocketScene))) Message("Offline","Open a local LRC file","Turn on Auto lyrics for online matching.");
                 else if(!track.Valid) Message("LRCLIB","Waiting for a song","The player needs to share a title and artist.");
                 else
                 {
