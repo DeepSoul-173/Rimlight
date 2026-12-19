@@ -17,6 +17,8 @@ namespace Rimlight
         public int CaptureMode;
         public int Response=67, Reach=35, Vibrance=65, AutoPower=88, AutoDepth=75;
         public bool Compact, StarArt=true, Sweep=true, OnlineArt;
+        public bool DesktopSweep, EnhanceArt=true;
+        public int LightRoute=2, FocusBlur=40;
         public int Smoke=68, CoverLight=55;
         public bool Runner, Multi, ShiftStars=true;
         public int RunSpeed=55, TrailWidth=18, RunGain=80, TrailCount=7, StarSpeed=45, Halo=72, StarTheme=1;
@@ -42,6 +44,8 @@ namespace Rimlight
                     if(!Regex.IsMatch(v.Pairs[i]??"","^#[0-9a-fA-F]{6}#[0-9a-fA-F]{6}$")) v.Pairs[i]=null;
                 if(v.IdleMinutes<0 || v.IdleMinutes>30) v.IdleMinutes=3;
                 if(v.CaptureMode<0 || v.CaptureMode>4) v.CaptureMode=0;
+                if(v.LightRoute<0 || v.LightRoute>2) v.LightRoute=2;
+                v.FocusBlur=Math.Min(100,Math.Max(0,v.FocusBlur));
                 v.Smoke=Math.Min(100,Math.Max(0,v.Smoke));
                 v.CoverLight=Math.Min(100,Math.Max(0,v.CoverLight));
                 if(v.Scene<0 || v.Scene>5) v.Scene=0;

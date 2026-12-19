@@ -66,6 +66,9 @@ namespace Rimlight
             BindSlider("Halo",s.Halo,v=>s.Halo=(int)v);
             BindSlider("Shade",s.Shade,v=>s.Shade=(int)v);
             BindFlag("StarArt",s.StarArt,v=>s.StarArt=v);
+            BindFlag("DesktopSweep",s.DesktopSweep,v=>s.DesktopSweep=v);
+            BindFlag("EnhanceArt",s.EnhanceArt,v=>s.EnhanceArt=v);
+            BindSlider("FocusBlur",s.FocusBlur,v=>s.FocusBlur=(int)v);
             BindFlag("Sweep",s.Sweep,v=>s.Sweep=v);
             BindFlag("OnlineArt",s.OnlineArt,v=>s.OnlineArt=v);
             BindSlider("Smoke",s.Smoke,v=>s.Smoke=(int)v);
@@ -86,6 +89,7 @@ namespace Rimlight
                         Changed();
                     }
                 };
+                if(i<3) Btn("Route"+i).Click+=(o,e)=>{ s.Sweep=true; s.LightRoute=slot; Changed(); };
                 if(i<4) Btn("Theme"+i).Click+=(o,e)=>{ s.StarTheme=slot; Changed(); };
             }
             BindSlider("Rim",s.Rim,v=>{ s.Rim=(int)v; RebuildSoon(); });
@@ -168,6 +172,9 @@ namespace Rimlight
                 Range("TrailCount",s.TrailCount,"");
                 Range("StarSpeed",s.StarSpeed,"%");
                 Get<CheckBox>("StarArt").IsChecked=s.StarArt;
+                Get<CheckBox>("DesktopSweep").IsChecked=s.DesktopSweep;
+                Get<CheckBox>("EnhanceArt").IsChecked=s.EnhanceArt;
+                Range("FocusBlur",s.FocusBlur,"%");
                 Get<CheckBox>("Sweep").IsChecked=s.Sweep;
                 Get<CheckBox>("OnlineArt").IsChecked=s.OnlineArt;
                 Range("Smoke",s.Smoke,"%");
@@ -180,6 +187,7 @@ namespace Rimlight
                 for(int i=0;i<6;i++)
                 {
                     Btn("Stop"+i).Background=new SolidColorBrush(spectrum[i]);
+                    if(i<3) Btn("Route"+i).Background=Brush(s.Sweep && i==s.LightRoute ? "#51436E" : "#282834");
                     if(i<4) Btn("Theme"+i).Background=Brush(i==s.StarTheme ? "#51436E" : "#282834");
                 }
                 Range("Intensity",s.Intensity,"%"); Range("PowerLevel",s.Intensity,"%");

@@ -56,7 +56,7 @@ namespace Rimlight
     {
         readonly SemaphoreSlim gate=new SemaphoreSlim(1,1);
         readonly HttpClient client;
-        internal const string Agent="Rimlight/1.6 (https://github.com/DeepSoul-173/Rimlight)";
+        internal const string Agent="Rimlight/1.7 (https://github.com/DeepSoul-173/Rimlight)";
         readonly int gap;
         DateTime allowed;
         internal Endpoint(string root,int milliseconds)
@@ -81,7 +81,17 @@ namespace Rimlight
                     if(wait.TotalSeconds>20) throw new HttpRequestException("Service rate limited");
                     if(wait>TimeSpan.Zero) await Task.Delay(wait,token).ConfigureAwait(false);
                     allowed=DateTime.UtcNow.AddMilliseconds(gap);
-                    using(var response=await client.GetAsync(path,token).ConfigureAwait(false))
+                    HttpResponseMessage response;
+                    try { response=await client.GetAsync(path,token).ConfigureAwait(false); }
+                    catch(TaskCanceledException)
+                    {
+                        // Retry a transient timeout once, but never revive a skipped song.
+                        token.ThrowIfCancellationRequested();
+                        if(attempt!=0) throw new HttpRequestException("Lookup timed out");
+                        allowed=DateTime.UtcNow.AddMilliseconds(gap);
+                        continue;
+                    }
+                    using(response)
                     {
                         allowed=DateTime.UtcNow.AddMilliseconds(gap);
                         if((int)response.StatusCode==429 || (int)response.StatusCode==503)

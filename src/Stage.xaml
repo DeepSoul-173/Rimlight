@@ -7,7 +7,7 @@
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Foreground" Value="White"/>
    <Setter Property="Background" Value="#990F0D1B"/>
-   <Setter Property="Padding" Value="12,12"/>
+   <Setter Property="Padding" Value="10,12"/>
    <Setter Property="FontWeight" Value="SemiBold"/>
    <Setter Property="Template">
     <Setter.Value>
@@ -55,6 +55,7 @@
   <Image Name="Animated" IsHitTestVisible="False" Stretch="UniformToFill"/>
   <Grid Name="FilmLayer" IsHitTestVisible="False"/>
   <Border Name="Shade" Background="#86020711" Visibility="Collapsed" IsHitTestVisible="False"/>
+  <Grid Name="LightLayer" IsHitTestVisible="False"/>
   <Viewbox Stretch="Uniform">
    <Grid Width="1440" Height="810">
     <Grid Name="Classic">
@@ -189,6 +190,7 @@
     </Grid>
     <StackPanel Name="Dock" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,40" Orientation="Horizontal">
      <Button Name="Edges" Margin="5,0" ToolTip="Toggle edge lighting (E)"/>
+     <Button Name="RunMode" Margin="5,0" ToolTip="Running light (R) • Rim, Ribbon, Both or Off"/>
      <Button Name="Layout" Margin="5,0" Content="Layout • Night" ToolTip="Switch between Night, Album and Compact. Click the compact cover for stars."/>
      <Button Name="Compact" Content="Compact" Margin="5,0" ToolTip="Center the clock, cover and music controls (P)"/>
      <Button Name="Stars" Content="Constellation" Margin="5,0" ToolTip="Connect the words in a moving star trail (C)"/>

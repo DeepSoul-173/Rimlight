@@ -67,7 +67,18 @@ namespace Rimlight
 
         internal static async Task<BitmapImage> Front(Guid id,CancellationToken token)
         {
-            var url=new Uri("https://coverartarchive.org/release-group/"+id+"/front-500");
+            try
+            {
+                var large=await RequestFront(id,1200,token).ConfigureAwait(false);
+                if(large!=null) return large;
+            }
+            catch(Exception) { token.ThrowIfCancellationRequested(); }
+            return await RequestFront(id,500,token).ConfigureAwait(false);
+        }
+
+        static async Task<BitmapImage> RequestFront(Guid id,int size,CancellationToken token)
+        {
+            var url=new Uri("https://coverartarchive.org/release-group/"+id+"/front-"+size);
             for(int hop=0;hop<5 && Archive(url);hop++)
             {
                 using(var request=new HttpRequestMessage(HttpMethod.Get,url))

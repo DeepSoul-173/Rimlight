@@ -24,6 +24,17 @@ namespace Rimlight
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int width,int height,int flags);
         Window stage;
         Visuals visuals;
+        RunningLight stageLight;
+        double lightPhase=.28;
+        static readonly string[] routes={"Rim","Ribbon","Both"};
+        void CycleLight()
+        {
+            if(!s.On || !s.Sweep) { if(!s.Sweep) s.LightRoute=0; s.On=true; s.Sweep=true; }
+            else if(s.LightRoute==2) s.Sweep=false;
+            else s.LightRoute++;
+            if(s.Sweep && s.RunGain==0) s.RunGain=80;
+            Changed(); RevealDock();
+        }
         GifLoop gif;
         Constellation stars;
         MediaElement film;
@@ -85,6 +96,8 @@ namespace Rimlight
             using(var xaml=Assembly.GetExecutingAssembly().GetManifestResourceStream("Stage.xaml"))
                 stage=(Window)XamlReader.Load(xaml);
             visuals=new Visuals(stage);
+            stageLight=new RunningLight();
+            OnStage<Grid>("LightLayer").Children.Add(stageLight);
             shownMinute=-1;
             stageIndex=-4;
             checkAt=0; drawAt=0;
@@ -95,7 +108,7 @@ namespace Rimlight
                 if(gif!=null) { gif.Dispose(); gif=null; }
                 if(film!=null) { film.Close(); film=null; }
                 if(!testing) RenderOptions.ProcessRenderMode=RenderMode.SoftwareOnly;
-                ReleaseCover(); smoke=null; softMask=null; stage=null; visuals=null; stars=null; runs.Clear(); cues=null;
+                ReleaseCover(); ClearScale(); smoke=null; softMask=null; stage=null; stageLight=null; visuals=null; stars=null; runs.Clear(); cues=null;
                 checkAt=0; checkIdle=clock.Elapsed.TotalSeconds+3;
                 RestartSearch();
             };
@@ -105,6 +118,7 @@ namespace Rimlight
                 if(e.Key==Key.Escape || e.Key==Key.F11) { stage.Close(); e.Handled=true; return; }
                 RevealDock();
                 if(e.Key==Key.V) { SetScene(4); e.Handled=true; }
+                if(e.Key==Key.R && !e.IsRepeat) { CycleLight(); e.Handled=true; }
                 if(e.Key==Key.P) { ShowCompact(); e.Handled=true; }
                 if(e.Key==Key.A) { ToggleArt(); e.Handled=true; }
                 if(e.Key==Key.C) { ToggleStars(); e.Handled=true; }
@@ -112,6 +126,7 @@ namespace Rimlight
                 if(e.Key==Key.Space) { e.Handled=true; await media.Control(0); }
             };
             Control("Leave").Click+=(o,e)=>stage.Close();
+            Control("RunMode").Click+=(o,e)=>CycleLight();
             Control("Edges").Click+=(o,e)=>ToggleEdges();
             Control("Previous").Click+=async (o,e)=>await media.Control(-1);
             Control("Toggle").Click+=async (o,e)=>await media.Control(0);
@@ -289,6 +304,8 @@ namespace Rimlight
             Label("Performer").Text=Text("Artist").Text;
             Control("Toggle").Content=Btn("Play").Content;
             Control("Toggle").IsEnabled=Control("Previous").IsEnabled=Control("Skip").IsEnabled=media.Available;
+            Control("RunMode").Content="Run • "+(s.On && s.Sweep ? routes[s.LightRoute] : "Off");
+            Control("RunMode").Background=s.Sweep && s.On ? ActiveChoice : NormalChoice;
             Control("Edges").Content=s.On ? "Edge light on" : "Edge light off";
             Control("Edges").Background=s.On ? ActiveChoice : NormalChoice;
             Control("Style").Content=new[]{"Word sync","Line sync","Clock"}[s.LyricStyle];

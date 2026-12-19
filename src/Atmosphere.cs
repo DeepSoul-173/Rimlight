@@ -85,11 +85,12 @@ namespace Rimlight
             var soft=OnStage<Image>("SoftArt");
             var field=OnStage<Canvas>("StarField");
             bool compactStart=PocketScene && image.Opacity>0;
-            bool changed=image.Source!=art;
+            bool changed=originalArt!=art;
+            PrepareArt(art);
+            image.Source=largeArt ?? art;
             bool enteringStars=softMask==null && s.Stars && art!=null;
             if(changed)
             {
-                image.Source=art;
                 soft.Source=art==null ? null : new TransformedBitmap(art,new ScaleTransform(22.0/art.PixelWidth,22.0/art.PixelWidth));
                 if(art!=null && AnimateArt) FadeIn(layer,1);
             }
@@ -105,6 +106,15 @@ namespace Rimlight
                 FocusArt();
                 if(AnimateArt) { FadeIn(image,image.Opacity); FadeIn(field,1); }
             }
+            if(softMask!=null && s.Stars)
+            {
+                // Keep the current lyric readable without blurring the entire cover.
+                double strength=s.FocusBlur*.01;
+                var center=Color.FromArgb((byte)(255*(1-strength)),0,0,0);
+                softMask.GradientStops[0].Color=softMask.GradientStops[1].Color=center;
+                softMask.RadiusX=.22+.28*strength;
+                softMask.RadiusY=.26+.35*strength;
+            }
             if(!s.Stars || art==null)
             {
                 softMask=null; image.OpacityMask=null;
@@ -115,7 +125,7 @@ namespace Rimlight
                 { Opacity=ArtScene ? s.CoverLight*(art==null ? .004 : .0019) : 0 };
             Control("ArtMode").Background=ArtScene ? ActiveChoice : NormalChoice;
             Control("ArtMode").Content=s.Stars ? (s.StarArt ? "Cover on" : "Cover off") : "Cover";
-            Control("ArtMode").ToolTip=s.Stars ? "Toggle the artwork, smoke and running light (A)" : "Expand the song cover behind the player (A)";
+            Control("ArtMode").ToolTip=s.Stars ? "Toggle the artwork and smoke (A)" : "Expand the song cover behind the player (A)";
             if(art!=null)
             {
                 OnStage<Grid>("Fallback").Visibility=Visibility.Collapsed;

@@ -159,6 +159,7 @@ namespace Rimlight
             OnStage<System.Windows.Controls.Border>("Fill").Width=52;
             visuals.Render(0,3,.48);
             StageShot("fullscreen");
+            Require(OnStage<System.Windows.Controls.StackPanel>("Dock").ActualWidth<=1440,"All player buttons fit in the regular layout");
             ToggleEdges();
             SetScene(1);
             for(int i=0;i<64;i++) visuals.Render(1,i/20.0,.45+.4*Math.Sin(i*.45));
@@ -244,8 +245,24 @@ namespace Rimlight
             using(var memory=new MemoryStream()) { png.Save(memory); media.Art=Media.Decode(memory.ToArray()); }
             media.Extracted=Palette.FromArt(media.Art);
             Require(NeedsCover(null) && !NeedsCover(media.Art),"Prefer existing square artwork");
+            var detailed=CoverScale.Enlarge(media.Art,1280,CancellationToken.None);
+            Require(media.Art.PixelWidth==320 && detailed.PixelWidth==1280 && detailed.PixelHeight==1280 && detailed.IsFrozen,"Fourfold cover scaling with frozen output");
+            Require(CoverScale.Enlarge(detailed,1024,CancellationToken.None)==detailed,"Retain native resolution for large covers");
+            var full=new PngBitmapEncoder(); full.Frames.Add(BitmapFrame.Create(detailed));
+            using(var buffer=new MemoryStream())
+            {
+                full.Save(buffer);
+                Require(Media.Decode(buffer.ToArray()).PixelWidth==1280,"High-resolution source survives decoding");
+            }
+            var stop=new CancellationTokenSource();
+            stop.Cancel();
+            try { CoverScale.Enlarge(media.Art,960,stop.Token); throw new Exception("Stale cover job ran"); }
+            catch(OperationCanceledException) { Require(true,"Cancel stale artwork on track change"); }
+            stop.Dispose();
             s.StarTheme=2;
             UpdateStage();
+            largeArt=detailed; UpdateArt();
+            Require(OnStage<System.Windows.Controls.Image>("BackdropArt").Source==detailed,"Enhanced artwork reaches the player");
             stars.Update(sample,0,7.99,"Midnight",false); TintStars(7.99); FocusArt();
             Require(softMask!=null && smoke!=null && CoverColors.A==media.Extracted.Value.A,"Adaptive album backdrop with lyric focus");
             smoke.Draw(5,CoverColors,.58,.4);
@@ -255,7 +272,16 @@ namespace Rimlight
             var next=new int[frame.Length];
             smoke.Image.CopyPixels(next,384*4,0);
             Require(!System.Linq.Enumerable.SequenceEqual(frame,next),"Smoke moves with playback");
+            s.On=true; s.Sweep=true; s.LightRoute=2; UpdateStage();
+            stageLight.Frame(s,CoverColors,.313,.61,true);
             StageShot("cover-stars");
+            CheckLights();
+            s.On=false;
+            stageLight.Frame(s,CoverColors,.4,.5,true);
+            Require(stageLight.Visibility==Visibility.Collapsed,"Master edge switch hides both running paths");
+            s.FocusBlur=0; UpdateArt();
+            Require(softMask.GradientStops[0].Color.A==255,"Zero lyric blur keeps sharp foreground");
+            s.FocusBlur=40; UpdateArt();
             stars.Update(sample,1,8.1,"Midnight",true);
             FocusArt();
             Require(stars.Focus.X>0 && Math.Abs(softMask.Center.X-stars.Focus.X/1440)<.001,
@@ -283,6 +309,38 @@ namespace Rimlight
             media.Duration=0; media.Art=null; media.Extracted=null;
             UpdateStage();
             Require(softMask==null && OnStage<System.Windows.Controls.Image>("SoftArt").Source==null,"No previous art on a missing cover");
+        }
+
+        void CheckLights()
+        {
+            var light=new RunningLight();
+            var config=new Settings { Intensity=90, LightRoute=0, Sweep=true };
+            var size=new Size(640,360);
+            Func<double,int[]> render=position=>{
+                light.Frame(config,selected,position,.4,true);
+                light.Measure(size); light.Arrange(new Rect(size)); light.UpdateLayout();
+                var frame=new RenderTargetBitmap(640,360,96,96,PixelFormats.Pbgra32);
+                frame.Render(light);
+                var pixels=new int[640*360];
+                frame.CopyPixels(pixels,640*4,0);
+                return pixels;
+            };
+            // Perimeter is 2000 units. Check the same moving highlight on all four sides.
+            var top=render(.18); var right=render(.42); var bottom=render(.68); var left=render(.92);
+            Require(((uint)top[320]>>24)>170 && ((uint)bottom[320]>>24)<5,"Running light leaves the top edge");
+            Require(((uint)right[639+180*640]>>24)>170 && ((uint)bottom[320+359*640]>>24)>170 && ((uint)left[180*640]>>24)>170,
+                "Running light travels clockwise across the other three edges");
+            config.Edges=14;
+            Require(render(.18)[320]==0,"Running light respects disabled edges");
+            config.LightRoute=1;
+            var ribbon=render(.65);
+            Require(ribbon[320]==0 && Array.Exists(ribbon,p=>p!=0),"Ribbon crosses the screen without a rim");
+            config.LightRoute=2; config.Reverse=true; config.Edges=15;
+            Require(((uint)render(.14)[320]>>24)>170,"Reverse the running light");
+            s.LightRoute=2; s.On=true; s.Sweep=true;
+            CycleLight(); Require(!s.Sweep && s.On,"Run off preserves standard edge light");
+            CycleLight(); Require(s.Sweep && s.LightRoute==0,"Restore Rim from the dock");
+            CycleLight(); CycleLight(); Require(s.LightRoute==2,"Cycle through Ribbon and Both");
         }
 
         static unsafe void CheckMeter()
@@ -440,6 +498,7 @@ namespace Rimlight
                     WaitForColors(source,options,redBlue);
                     Require(true,"Resume the original window after restore");
                     player.Close();
+                    Require(player.IsDisposed,"Captured test window closed");
                     Require(source.Read(options,false,0)==null,"Closed source cannot fall back to desktop colors");
                 }
             }

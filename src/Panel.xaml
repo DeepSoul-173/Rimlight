@@ -306,6 +306,15 @@
         <Slider Name="AutoDepth" Margin="136,0,62,0" Minimum="0" Maximum="100" AutomationProperties.Name="Auto depth"/>
         <TextBlock Name="AutoDepthValue" Style="{StaticResource Value}"/>
        </Grid>
+       <TextBlock Text="Running light" Margin="0,19,0,0" Style="{StaticResource Label}"/>
+       <Grid Margin="0,13,0,0"><TextBlock Text="Full-screen running light" VerticalAlignment="Center" FontWeight="SemiBold"/><CheckBox Name="Sweep" HorizontalAlignment="Right" AutomationProperties.Name="Full-screen running light"/></Grid>
+       <UniformGrid Rows="1" Height="34" Margin="-3,10,-3,0">
+        <Button Name="Route0" Content="Rim" Margin="3,0" FontSize="13" Padding="1"/>
+        <Button Name="Route1" Content="Ribbon" Margin="3,0" FontSize="13" Padding="1"/>
+        <Button Name="Route2" Content="Both" Margin="3,0" FontSize="13" Padding="1"/>
+       </UniformGrid>
+       <TextBlock Text="Press R in full screen to change the path. E switches all lighting on or off." TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,6,0,0"/>
+       <Grid Margin="0,13,0,0"><TextBlock Text="Continuous desktop sweep" VerticalAlignment="Center" FontWeight="SemiBold"/><CheckBox Name="DesktopSweep" HorizontalAlignment="Right" AutomationProperties.Name="Continuous desktop sweep"/></Grid>
        <Grid Margin="0,13,0,0"><TextBlock Text="Beat running light" VerticalAlignment="Center" FontWeight="SemiBold"/><CheckBox Name="Runner" HorizontalAlignment="Right" AutomationProperties.Name="Beat running light"/></Grid>
        <TextBlock Text="Each beat lights a moving trail around the screen. Reverse its direction in Motion." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="19" Margin="0,6,0,0"/>
        <Grid Margin="0,10,0,0">
@@ -357,7 +366,13 @@
         <TextBlock Name="HaloValue" Style="{StaticResource Value}"/>
        </Grid>
        <Grid Margin="0,13,0,0"><TextBlock Text="Cover behind stars" VerticalAlignment="Center" FontWeight="SemiBold"/><CheckBox Name="StarArt" HorizontalAlignment="Right" AutomationProperties.Name="Cover behind stars"/></Grid>
-       <Grid Margin="0,13,0,0"><TextBlock Text="Continuous edge sweep" VerticalAlignment="Center" FontWeight="SemiBold"/><CheckBox Name="Sweep" HorizontalAlignment="Right" AutomationProperties.Name="Continuous edge sweep"/></Grid>
+       <TextBlock Text="Artwork" Margin="0,18,0,0" Style="{StaticResource Label}"/>
+       <Grid Margin="0,13,0,0"><TextBlock Text="Upscale small covers" VerticalAlignment="Center" FontWeight="SemiBold"/><CheckBox Name="EnhanceArt" HorizontalAlignment="Right" AutomationProperties.Name="Upscale small covers"/></Grid>
+       <Grid Margin="0,10,0,0">
+        <TextBlock Text="Lyric blur" VerticalAlignment="Center"/>
+        <Slider Name="FocusBlur" Margin="136,0,62,0" Minimum="0" Maximum="100" AutomationProperties.Name="Lyric blur"/>
+        <TextBlock Name="FocusBlurValue" Style="{StaticResource Value}"/>
+       </Grid>
        <Grid Margin="0,13,0,0"><TextBlock Text="Find missing covers online" VerticalAlignment="Center" FontWeight="SemiBold"/><CheckBox Name="OnlineArt" HorizontalAlignment="Right" AutomationProperties.Name="Find missing covers online"/></Grid>
        <TextBlock Text="In Cover and Constellation, look up missing or widescreen art by title and artist via Wikidata, MusicBrainz and the Cover Art Archive." TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,6,0,0"/>
        <Grid Margin="0,10,0,0">
@@ -370,7 +385,7 @@
         <Slider Name="CoverLight" Margin="136,0,62,0" Minimum="0" Maximum="100" AutomationProperties.Name="Cover brightness"/>
         <TextBlock Name="CoverLightValue" Style="{StaticResource Value}"/>
        </Grid>
-       <TextBlock Text="Sweep follows the music in Cover and Constellation. Use the running light controls above for speed, width and strength. Screen sync keeps its own colors." TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,8,0,0"/>
+       <TextBlock Text="Set Lyric blur to zero for a sharp Constellation backdrop. Upscaling runs once per cover with a smaller image on battery." TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,8,0,0"/>
        <TextBlock Text="Full screen" Margin="0,18,0,0" Style="{StaticResource Label}"/>
        <Grid Margin="0,10,0,0">
         <TextBlock Text="GIF / video tint" VerticalAlignment="Center"/>
@@ -401,7 +416,7 @@
        <TextBlock Text="Screen sync" Margin="0,15,0,0" Style="{StaticResource Label}"/>
        <TextBlock Text="Screen sync maps 64 zones to the monitor edges. Choose Auto detect to follow moving YouTube or VLC video automatically. Choose Window and click a player, or choose Video crop and drag around a YouTube or VLC video. The crop follows its window. Area uses a fixed desktop rectangle. Esc cancels. Manual selections reset when you reopen Rimlight. It stays visible over full-screen video. Use Effects for sample reach, color boost, auto intensity, depth and beat trails. Adjust response in Motion. Protected or exclusive video may appear black. No screen data is stored or uploaded." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,6,0,0"/>
        <TextBlock Text="Full-screen music" Margin="0,15,0,0" Style="{StaticResource Label}"/>
-       <TextBlock Text="Use Full screen or F11. Move the mouse for controls, press E for edges and Esc to leave. Press P for Compact. Click its cover for Constellation, or press C. The small cover returns to Compact. Press A for cover art or to toggle the background behind the stars. Under Effects, adjust smoke, cover brightness and the continuous sweep. Enable Find missing covers online to look up missing or wide artwork. Press V for a matched YouTube video, or choose Aurora, Pulse, Dark or a local loop. Word sync uses word timestamps when available and marks estimates. The idle timer runs only during playback and skips other full-screen apps. Windows lock and sleep still apply." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,6,0,0"/>
+       <TextBlock Text="Use Full screen or F11. Move the mouse for controls, press E for edges and Esc to leave. Press R to cycle the running light through Rim, Ribbon, Both and Off. Press P for Compact. Click its cover for Constellation, or press C. The small cover returns to Compact. Press A for cover art or to toggle the background behind the stars. Under Effects, adjust smoke, cover brightness and the continuous sweep. Enable Find missing covers online to look up missing or wide artwork. Press V for a matched YouTube video, or choose Aurora, Pulse, Dark or a local loop. Word sync uses word timestamps when available and marks estimates. The idle timer runs only during playback and skips other full-screen apps. Windows lock and sleep still apply." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,6,0,0"/>
        <TextBlock Text="Edge lighting" Margin="0,15,0,0" Style="{StaticResource Label}"/>
        <TextBlock Text="Use the display menu at the bottom of Home to choose one screen or all of them. Under Edges, toggle individual sides. Rim width changes the solid line, spread sets the halo depth, and softness controls how gently it fades. Values scale with screen DPI." TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,6,0,0"/>
        <TextBlock Text="Motion" Margin="0,15,0,0" Style="{StaticResource Label}"/>

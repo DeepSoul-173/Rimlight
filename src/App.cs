@@ -443,21 +443,34 @@ namespace Rimlight
             }
             CheckIdle(now);
             bool show=StageActive && !Sleeping;
-            bool sweep=show && s.Sweep && ArtScene && s.Mode!=3 && media.Playing && SystemParameters.ClientAreaAnimation;
-            bool reactive=show && (ArtScene && (s.Smoke>0 || (sweep && s.On)) || (s.Stars ? s.ShiftStars : s.Scene<2));
+            bool sweep=show && s.Sweep && s.On && s.RunGain>0 && s.Intensity>0;
+            bool continuous=!show && s.DesktopSweep && s.RunGain>0 && s.Intensity>0;
+            bool reactive=sweep || (show && ((ArtScene && s.Smoke>0) || (s.Stars ? s.ShiftStars : s.Scene<2)));
             bool enabled=s.On && !Sleeping && !picking;
             audio.Saver=Saving;
-            audio.Enabled=(enabled && (s.Mode==0 || s.OnlyMusic || s.Runner)) || reactive;
+            audio.Enabled=(enabled && (s.Mode==0 || s.OnlyMusic || s.Runner || continuous)) || reactive;
             if(audio.Level>.025) loudUntil=now+1.3;
             bool active=enabled && (!s.OnlyMusic || demo || media.Playing || now<loudUntil);
             double amount=demo ? Math.Exp(-((6-testUntil+now)%.5)*7) :
-                s.Mode!=0 && !reactive && !s.Runner ? 0 : Math.Min(1,audio.Level*(.35+s.Gain*.024));
-            runner.Update(s,now,dt,amount,active,sweep);
+                s.Mode!=0 && !reactive && !s.Runner && !continuous ? 0 : Math.Min(1,audio.Level*(.35+s.Gain*.024));
+            runner.Update(s,now,dt,amount,active,continuous && SystemParameters.ClientAreaAnimation);
             pulse+=(amount-pulse)*(1-Math.Exp(-dt*(amount>pulse ? 60-s.Smoothing*.48 : 21-s.Smoothing*.17)));
+            if(show)
+            {
+                if(sweep && active && SystemParameters.ClientAreaAnimation)
+                {
+                    lightPhase+=dt*(.043+s.RunSpeed*.002)*(1+pulse*.84)*(s.Reverse ? -1 : 1);
+                    lightPhase-=Math.Floor(lightPhase);
+                }
+                var hue=ArtScene && (media.Art!=null || onlineCover!=null) ? CoverColors :
+                    s.Stars && stars!=null ? stars.EdgePalette : selected;
+                stageLight.Frame(s,hue,lightPhase,pulse,active);
+            }
             if(s.Mode==2 && !demo) phase=0;
             else if(active) phase+=dt*((s.Mode==1 ? .45 : .20)+pulse*.9)*(s.Speed/45.0)*(s.Reverse ? -1 : 1);
             double power=s.Intensity/100.0;
             if(s.Mode==0 || demo) power=Math.Min(1,power*(1+s.Reaction/100.0*(1.5*pulse-.70)));
+            if(sweep && s.LightRoute!=1 && s.Mode!=3) power*=.48;
             if(!active) power=0;
             bool specific=s.Mode==3 && s.CaptureMode!=0;
             if(!enabled && overlays.Count>0) { DropOverlays(); rebuild=true; }
@@ -520,6 +533,7 @@ namespace Rimlight
                 delay=AutoSource ? (capture==null ? 350 : 85) : 180;
             if(show && smoke!=null && media.Playing && SystemParameters.ClientAreaAnimation) delay=Math.Min(delay,Saving ? 100 : 40);
             if(!Sleeping && Reading) delay=Math.Min(delay,show && !s.Stars && s.Scene<3 ? (Saving ? 85 : 50) : (media.Playing ? 90 : 300));
+            if(sweep && active && SystemParameters.ClientAreaAnimation) delay=Math.Min(delay,Saving ? 66 : 20);
             if(frame.Interval.TotalMilliseconds!=delay) frame.Interval=TimeSpan.FromMilliseconds(delay);
         }
 

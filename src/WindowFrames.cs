@@ -160,9 +160,13 @@ namespace Rimlight
             if(frame!=null){ frame.Dispose(); frame=null; }
         }
 
+        bool disposed;
         public void Dispose()
         {
-            if(session!=null){ session.Dispose(); session=null; }
+            if(disposed) return;
+            disposed=true;
+            // The session can wait for outstanding surfaces on close. Return the
+            // frame after its GPU copy completes, before disposing the session.
             if(copy!=null && copy.Status==AsyncStatus.Started)
             {
                 copy.Completed=(op,status)=>Cleanup();
@@ -173,6 +177,7 @@ namespace Rimlight
         void Cleanup()
         {
             ReleaseFrame();
+            if(session!=null){ session.Dispose(); session=null; }
             if(pool!=null){pool.Dispose(); pool=null;}
             if(small!=null){small.Dispose(); small=null;}
             if(device!=null){device.Dispose(); device=null;}

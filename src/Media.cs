@@ -30,6 +30,8 @@ namespace Rimlight
 
         internal static Palette FromArt(BitmapSource source)
         {
+            int edge=Math.Max(source.PixelWidth,source.PixelHeight);
+            if(edge>160) source=new TransformedBitmap(source,new ScaleTransform(160.0/edge,160.0/edge));
             var bitmap = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
             byte[] pixels = new byte[bitmap.PixelWidth * bitmap.PixelHeight * 4];
             bitmap.CopyPixels(pixels, bitmap.PixelWidth * 4, 0);
@@ -154,11 +156,17 @@ namespace Rimlight
         {
             using (var memory = new MemoryStream(bytes))
             {
+                // Read dimensions before decoding. Never discard a good cover just to fit the panel.
+                var header=BitmapFrame.Create(memory,BitmapCreateOptions.DelayCreation,BitmapCacheOption.None);
+                int w=header.PixelWidth,h=header.PixelHeight;
+                if(w<1 || h<1 || (long)w*h>64000000 || w>h*12L || h>w*12L) throw new InvalidDataException("Invalid cover dimensions");
+                memory.Position=0;
                 var image = new BitmapImage();
                 image.BeginInit();
                 image.CacheOption = BitmapCacheOption.OnLoad;
                 image.StreamSource = memory;
-                image.DecodePixelWidth = 512;
+                if(w>=h && w>2048) image.DecodePixelWidth=2048;
+                if(h>w && h>2048) image.DecodePixelHeight=2048;
                 image.EndInit();
                 image.Freeze();
                 return image;

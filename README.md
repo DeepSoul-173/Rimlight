@@ -50,6 +50,12 @@ Minimizing the window pauses its lighting. Restoring resumes the same source. Ma
 
 Open **Effects → Use screen sync**. **Sample reach** measures how far inward Rimlight looks on each side of the sampled picture (8–48%, default 35%). Increase reach to see past black bars. Each zone weighs bright, saturated pixels, groups similar hues and keeps a share of the local average. **Color boost** increases the influence of the leading hue and amplifies color. **Auto intensity** lowers opacity in dim regions. **Auto depth** expands the light around highlights and contracts it around shadows. Set either Auto slider to zero to keep that property fixed. Use **Brightness** and **Spread** on Home for the overall level.
 
+## Running light
+
+Press **F11**, then **R** to cycle through **Rim**, **Ribbon**, **Both** and **Off**. The Run button in the full-screen controls does the same. Rim sends a bright head and fading trail around the selected edges. Ribbon sweeps a curved line across the picture behind the lyrics. Both is the default. **E** switches all lighting off or on. Run Off keeps the ordinary edge glow.
+
+The player draws the light across scenes, even without artwork, playback metadata or a video capture. **Only light up during playback** still applies. Motion follows the Windows animation setting. Music changes the speed and intensity. Screen sync continues to drive the underlying desktop glow independently. For an always-moving desktop border outside the player, enable **Customize → Effects → Continuous desktop sweep**. The [browser demo](https://deepsoul-173.github.io/Rimlight/) has the path controls under **Effects**.
+
 **Beat running light** sends a highlight around the perimeter. It responds to sudden rises in the playback mix, so percussion, speech or other loud sounds may trigger it. Adjust travel speed, trail width and highlight strength under **Effects**. Reverse direction or change beat sensitivity under **Motion**. Try **Test glow** with running light enabled to preview the effect without playing audio.
 
 This is an on-screen effect. No HDMI box, bridge or physical lights are needed. Rimlight analyzes a 128 × 80 color grid from the selected source in memory. It never writes screen samples to disk or sends them online. Screen sync stays active over ordinary full-screen video. Exclusive display modes and protected content can block capture or overlays.
@@ -71,9 +77,11 @@ Press **F11**, then **P** for the compact player. Click the cover to open Conste
 
 ![Compact player with sample artwork and playback controls](docs/compact.png)
 
-Under **Customize → Effects**, scroll to **Constellation**. Adjust **Cover brightness** and **Smoke** independently. Set smoke to zero to release its drawing surface. **Continuous edge sweep** moves a highlight around the display while music plays. Its color comes from the cover when available. Its speed and brightness respond to the audio. Tune the travel speed, trail width, strength and direction with the running light controls. Screen sync takes priority over artwork lighting.
+Under **Customize → Effects**, scroll to **Constellation**. Adjust **Cover brightness** and **Smoke** independently. Set smoke to zero to release its drawing surface. The running light follows the cover palette when the artwork backdrop is visible.
 
-Rimlight uses the current player's image first. **Find missing covers online** is off by default. Turn it on for automatic matching when artwork is missing or the player supplied a wide thumbnail. In Cover or artwork-backed Constellation, including idle playback, the app sends the song title and artist to Wikidata and may try [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API/Search). The [Cover Art Archive](https://musicbrainz.org/doc/Cover_Art_Archive/API) and Internet Archive serve the front cover by release group ID. Matching depends on available metadata. The original image or a gradient stays visible if a lookup fails. These images stay in memory and belong to their respective rights holders.
+**Upscale small covers** uses local bicubic interpolation on the full-screen backdrop. The app preserves source detail up to 2,048 pixels on the long side. Smaller images can grow up to 4×, capped at the display width and 2,048 pixels (1,152 on battery or in saver mode). It runs once when preparing each image and cancels stale work when a track changes. Enlarging an image smooths edges but cannot restore missing detail. Set **Lyric blur** to zero for a sharp image behind Constellation. Compact keeps its intentionally soft backdrop and sharp center cover.
+
+Rimlight uses the current player's image first. **Find missing covers online** is off by default. Turn it on for automatic matching when artwork is missing or the player supplied a wide thumbnail. In Cover or artwork-backed Constellation, including idle playback, the app sends the song title and artist to Wikidata and may try [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API/Search). The [Cover Art Archive](https://musicbrainz.org/doc/Cover_Art_Archive/API) and Internet Archive serve the front cover by release group ID. Rimlight requests the 1,200-pixel version first and falls back to the 500-pixel version. Matching depends on available metadata. The original image or a gradient stays visible if a lookup fails. These images stay in memory and belong to their respective rights holders.
 
 ## Constellation
 
@@ -134,6 +142,7 @@ The check command briefly displays synthetic test windows to verify crop isolati
 ## Source map
 
 - **App.cs** coordinates the panel, tray, timing, screen selection and playback.
+- **RunningLight.cs** draws the full-screen perimeter and ribbon. **CoverScale.cs** handles background artwork upscaling.
 - **Customize.cs**, **Panel.xaml** and **Artwork.cs** implement the interface and procedural artwork.
 - **Glow.cs** draws layered Windows strips with premultiplied transparency.
 - **Audio.cs** reads WASAPI loopback and estimates bass and transient levels.
